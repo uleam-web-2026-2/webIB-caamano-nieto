@@ -1,0 +1,35 @@
+/* Estilos de la semana 3. Todo el CSS del proyecto vive en este archivo. */
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  color: #1f2937;
+}
+
+main {
+  max-width: 50rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  text-align: left;
+  padding: .5rem .6rem;
+  border-bottom: 1px solid #ddd;
+}
+
+/* El estado, solo por color */
+.punto {
+  display: inline-block;
+  width: .9rem;
+  height: .9rem;
+  border-radius: 50%;
+}
+
+.abierto { background: #d93025; }
+.en-proceso { background: #f9ab00; }
+.resuelto { background: #1e8e3e; }
