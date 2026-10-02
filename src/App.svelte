@@ -1,44 +1,56 @@
-<div>
-    <p>Mesa de Ayuda</p>
+<header>
+    <p>Arttack</p>
 
-    <p>Tickets · Clientes · Reportes</p>
+    <nav>
+        <a href="#">Proyectos</a>
+        <a href="#">Dinámicas</a>
+    </nav>
+</header>
 
-    <p>Nuevo ticket</p>
-</div>
+<main>
+    <h1>Mis proyectos artísticos</h1>
 
-<div>
-    <h1>Bandeja de tickets</h1>
-    <p>Agente: Mariela Zambrano · 6 tickets asignados</p>
-</div>
+    <table>
+        <caption>Listado de mis proyectos artísticos</caption>
 
-<div>
-    <p>Estado: Todos · Abierto · En progreso · En espera · Resuelto · Cerrado</p>
-    <p>Prioridad: Todas · Alta · Media · Baja</p>
-    <p>Buscar: Asunto o cliente</p>
-    <p>Aplicar filtros</p>
-</div>
+        <thead>
+            <tr>
+                <th scope="col">Proyecto</th>
+                <th scope="col">Tipo de arte</th>
+                <th scope="col">Dinámica</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acción</th>
+            </tr>
+        </thead>
 
-<div>
-    <p>Abiertos: 2 · En progreso: 2 · En espera: 1 · Resueltos: 1</p>
-</div>
+        <tbody>
+            <tr>
+                <td>Atardecer en Manta</td>
+                <td>Ilustración digital</td>
+                <td>Colores del océano</td>
+                <td>Borrador</td>
+                <td><a href="#">Ver</a></td>
+            </tr>
 
-<div>
-    <p>Nº · Asunto · Cliente · Estado · Prioridad · Última actualización · Acción</p>
+            <tr>
+                <td>Naturaleza urbana</td>
+                <td>Fotografía</td>
+                <td>Ciudad en verde</td>
+                <td>Publicado</td>
+                <td><a href="#">Ver</a></td>
+            </tr>
 
-    <p>1041 · No puedo iniciar sesión en el portal · Comercial Vélez · Abierto · Alta · hace 20 min · Ver</p>
+            <tr>
+                <td>Raíces del Ecuador</td>
+                <td>Pintura</td>
+                <td>Colores de mi tierra</td>
+                <td>Finalizado</td>
+                <td><a href="#">Ver</a></td>
+            </tr>
+        </tbody>
+    </table>
+</main>
 
-    <p>1038 · La factura electrónica no llega al correo · Ferretería El Progreso · En progreso · Media · hace 2 h · Ver</p>
-
-    <p>1035 · Error al exportar el reporte mensual · Distribuidora Manabí · En espera · Media · ayer · Ver</p>
-
-    <p>1031 · Solicitud de un usuario adicional · Clínica San Rafael · Abierto · Baja · ayer · Ver</p>
-
-    <p>1027 · Lentitud al cargar el inventario · Comercial Vélez · En progreso · Alta · hace 3 días · Ver</p>
-
-    <p>1019 · Cambio de RUC en la cuenta · Panadería Doña Luz · Resuelto · Baja · hace 5 días · Ver</p>
-</div>
-
-<div>
-    <p>Mesa de Ayuda · Proyecto docente 2026-2</p>
-    <p>Última sincronización: hoy, 09:40</p>
-</div>
+<footer>
+    <p>Arttack · Comunidad artística</p>
+</footer>
