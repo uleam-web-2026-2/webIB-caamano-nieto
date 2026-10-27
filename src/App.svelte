@@ -52,5 +52,5 @@
 </main>
 
 <footer>
-    <p>Arttack · Comunidad artística</p>
+    <p>Virtual Art · Comunidad artística</p>
 </footer>
