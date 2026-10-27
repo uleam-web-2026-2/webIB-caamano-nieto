@@ -1,5 +1,5 @@
 <header>
-    <p>Arttack</p>
+    <p>Virtual Art</p>
 
     <nav>
         <a href="#">Proyectos</a>
