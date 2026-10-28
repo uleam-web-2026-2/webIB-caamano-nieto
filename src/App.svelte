@@ -1,3 +1,6 @@
+<script lang="ts">
+    import Formulario from './Formulario.svelte';
+</script>
 <header>
     <p>Virtual Art</p>
 
@@ -49,6 +52,8 @@
             </tr>
         </tbody>
     </table>
+
+    <Formulario />
 </main>
 
 <footer>
