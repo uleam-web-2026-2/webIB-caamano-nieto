@@ -27,7 +27,9 @@
     let error = $state('');
     let proyectoSeleccionado: number | null = $state(null);
 
-    // Obtener los proyectos desde Supabase
+    let mostrarLogin = $state(false);
+    let usuario = $state<string | null>(null);
+
     async function cargarProyectos() {
         cargando = true;
         error = '';
@@ -57,42 +59,53 @@
 
         } catch (e) {
             console.error('Error al cargar proyectos:', e);
-
-            error =
-                'No se pudieron cargar los proyectos. Comprueba tu conexión con Supabase.';
+            error = 'No se pudieron cargar los proyectos.';
 
         } finally {
             cargando = false;
         }
     }
 
-    // Convertir el estado a un texto legible
     function mostrarEstado(estado: Estado): string {
         switch (estado) {
             case 'borrador':
                 return 'Borrador';
-
             case 'publicado':
                 return 'Publicado';
-
             case 'finalizado':
                 return 'Finalizado';
         }
     }
 
-    // Mostrar el detalle de un proyecto
     function abrirDetalle(id: number) {
         proyectoSeleccionado = id;
     }
 
-    // Cerrar el detalle
     function cerrarDetalle() {
         proyectoSeleccionado = null;
     }
 
-    // Cargar proyectos al abrir la aplicación
+    function abrirLogin() {
+        mostrarLogin = true;
+    }
+
+    function cerrarLogin() {
+        mostrarLogin = false;
+    }
+
     onMount(() => {
         cargarProyectos();
+
+        supabase.auth.getSession().then(({ data }) => {
+            usuario = data.session?.user.email ?? null;
+        });
+
+        const { data: { subscription } } =
+            supabase.auth.onAuthStateChange((_evento, sesion) => {
+                usuario = sesion?.user.email ?? null;
+            });
+
+        return () => subscription.unsubscribe();
     });
 </script>
 
@@ -101,15 +114,21 @@
 
     <nav aria-label="Navegación principal">
         <a href="#proyectos">Proyectos</a>
-        <a href="#acceso">Iniciar sesión</a>
         <a href="#formulario">Crear proyecto</a>
+
+        <button
+            type="button"
+            class="boton-acceso"
+            onclick={abrirLogin}
+        >
+            {usuario ? 'Mi cuenta' : 'Iniciar sesión'}
+        </button>
     </nav>
 </header>
 
 <main>
     <h1 id="proyectos">Mis proyectos artísticos</h1>
 
-    <!-- Detalle del proyecto seleccionado -->
     {#if proyectoSeleccionado !== null}
         {#key proyectoSeleccionado}
             <DetalleProyecto
@@ -119,13 +138,11 @@
         {/key}
     {/if}
 
-    <!-- Estado de carga -->
     {#if cargando}
         <p role="status">
             Cargando proyectos artísticos...
         </p>
 
-    <!-- Error de conexión -->
     {:else if error}
         <p role="alert">{error}</p>
 
@@ -133,12 +150,9 @@
             Reintentar
         </button>
 
-    <!-- Tabla de proyectos -->
     {:else}
         <table>
-            <caption>
-                Listado de mis proyectos artísticos
-            </caption>
+            <caption>Listado de mis proyectos artísticos</caption>
 
             <thead>
                 <tr>
@@ -154,17 +168,11 @@
                 {#each proyectos as proyecto (proyecto.id)}
                     <tr>
                         <td>{proyecto.titulo}</td>
-
                         <td>{proyecto.tipo_arte}</td>
-
                         <td>
                             {proyecto.dinamicas?.nombre ?? 'Sin dinámica'}
                         </td>
-
-                        <td>
-                            {mostrarEstado(proyecto.estado)}
-                        </td>
-
+                        <td>{mostrarEstado(proyecto.estado)}</td>
                         <td>
                             <button
                                 type="button"
@@ -177,7 +185,7 @@
                 {:else}
                     <tr>
                         <td colspan="5">
-                            Todavía no hay proyectos artísticos registrados.
+                            Todavía no hay proyectos registrados.
                         </td>
                     </tr>
                 {/each}
@@ -185,12 +193,6 @@
         </table>
     {/if}
 
-    <!-- Inicio y cierre de sesión -->
-    <section id="acceso">
-        <Login />
-    </section>
-
-    <!-- Formulario de registro -->
     <section id="formulario">
         <Formulario alRegistrar={cargarProyectos} />
     </section>
@@ -199,3 +201,7 @@
 <footer>
     <p>Virtual Art · Comunidad artística</p>
 </footer>
+
+{#if mostrarLogin}
+    <Login cerrar={cerrarLogin} />
+{/if}

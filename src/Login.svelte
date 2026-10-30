@@ -2,6 +2,14 @@
     import { onMount } from 'svelte';
     import { supabase } from './lib/supabase';
 
+    let {
+        cerrar
+    }: {
+        cerrar: () => void;
+    } = $props();
+
+    let dialogo: HTMLDialogElement;
+
     let correo = $state('');
     let contrasena = $state('');
     let usuario = $state<string | null>(null);
@@ -10,6 +18,8 @@
     let mensaje = $state('');
 
     onMount(() => {
+        dialogo.showModal();
+
         supabase.auth.getSession().then(({ data }) => {
             usuario = data.session?.user.email ?? null;
             cargando = false;
@@ -23,8 +33,13 @@
         return () => subscription.unsubscribe();
     });
 
+    function cerrarVentana() {
+        dialogo.close();
+    }
+
     async function iniciarSesion(evento: SubmitEvent) {
         evento.preventDefault();
+
         mensaje = '';
         procesando = true;
 
@@ -35,7 +50,7 @@
             });
 
             if (error) {
-                mensaje = 'No se pudo iniciar sesión. Revisa el correo y la contraseña.';
+                mensaje = 'Correo o contraseña incorrectos.';
                 return;
             }
 
@@ -43,8 +58,8 @@
             mensaje = 'Sesión iniciada correctamente.';
 
         } catch (error) {
-            console.error('Error al iniciar sesión:', error);
-            mensaje = 'Ocurrió un error de conexión al iniciar sesión.';
+            console.error('Error de autenticación:', error);
+            mensaje = 'No se pudo conectar con Supabase.';
 
         } finally {
             procesando = false;
@@ -62,6 +77,7 @@
                 throw error;
             }
 
+            usuario = null;
             correo = '';
             contrasena = '';
             mensaje = 'Sesión cerrada correctamente.';
@@ -76,24 +92,50 @@
     }
 </script>
 
-<section aria-labelledby="titulo-sesion">
-    <h2 id="titulo-sesion">Acceso de artistas</h2>
+<dialog
+    bind:this={dialogo}
+    class="modal-login"
+    onclose={cerrar}
+    aria-labelledby="titulo-login"
+>
+    <div class="modal-encabezado">
+        <div>
+            <p class="modal-marca">✦ VIRTUAL ART</p>
+            <h2 id="titulo-login">
+                {usuario ? 'Mi cuenta' : 'Bienvenido, artista'}
+            </h2>
+        </div>
+
+        <button
+            type="button"
+            class="modal-cerrar"
+            onclick={cerrarVentana}
+            aria-label="Cerrar ventana"
+        >
+            ×
+        </button>
+    </div>
 
     {#if cargando}
         <p role="status">Comprobando sesión...</p>
 
     {:else if usuario}
-        <p>Sesión iniciada como: <strong>{usuario}</strong></p>
+        <p>Has iniciado sesión como:</p>
+        <p><strong>{usuario}</strong></p>
 
         <button
             type="button"
             onclick={cerrarSesion}
             disabled={procesando}
         >
-            {procesando ? 'Cerrando...' : 'Cerrar sesión'}
+            {procesando ? 'Cerrando sesión...' : 'Cerrar sesión'}
         </button>
 
     {:else}
+        <p class="modal-descripcion">
+            Inicia sesión para compartir tus proyectos artísticos.
+        </p>
+
         <form onsubmit={iniciarSesion}>
             <label for="correo">Correo electrónico</label>
             <input
@@ -115,7 +157,11 @@
                 required
             />
 
-            <button type="submit" disabled={procesando}>
+            <button
+                type="submit"
+                class="modal-enviar"
+                disabled={procesando}
+            >
                 {procesando ? 'Ingresando...' : 'Iniciar sesión'}
             </button>
         </form>
@@ -124,4 +170,4 @@
     {#if mensaje}
         <p role="status">{mensaje}</p>
     {/if}
-</section>
+</dialog>
