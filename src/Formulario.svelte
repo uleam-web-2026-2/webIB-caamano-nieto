@@ -1,198 +1,218 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { supabase } from './lib/supabase';
+    import { URL_BASE, cabeceras, leerSesion } from './lib/rest';
 
     interface Dinamica {
         id: number;
         nombre: string;
     }
 
+    interface Borrador {
+        titulo: string;
+        tipoArte: string;
+        descripcion: string;
+        dinamicaId: string;
+    }
+
+    const CLAVE_BORRADOR = 'virtualart.borrador';
+
     let {
         alRegistrar = () => {}
     }: {
-        alRegistrar?: () => void;
+        alRegistrar?: () => void | Promise<void>;
     } = $props();
+
+    let dinamicas = $state<Dinamica[]>([]);
+    let cargandoDinamicas = $state(true);
 
     let titulo = $state('');
     let tipoArte = $state('');
-    let dinamicaId = $state('');
     let descripcion = $state('');
+    let dinamicaId = $state('');
 
-    let dinamicas = $state<Dinamica[]>([]);
-    let errores = $state<Record<string, string>>({});
     let enviando = $state(false);
     let mensaje = $state('');
+    let esError = $state(false);
+    let hayBorrador = $state(false);
 
-    onMount(async () => {
-        const { data, error } = await supabase
-            .from('dinamicas')
-            .select('id, nombre')
-            .order('id');
+    function leerBorrador() {
+        const guardado = sessionStorage.getItem(CLAVE_BORRADOR);
+        if (guardado === null) return;
 
-        if (error) {
+        try {
+            const dato = JSON.parse(guardado) as Partial<Borrador>;
+            titulo = typeof dato.titulo === 'string' ? dato.titulo : '';
+            tipoArte = typeof dato.tipoArte === 'string' ? dato.tipoArte : '';
+            descripcion = typeof dato.descripcion === 'string' ? dato.descripcion : '';
+            dinamicaId = typeof dato.dinamicaId === 'string' ? dato.dinamicaId : '';
+            hayBorrador = Boolean(titulo || tipoArte || descripcion || dinamicaId);
+        } catch (error) {
+            console.error('Borrador corrupto en sessionStorage:', error);
+            sessionStorage.removeItem(CLAVE_BORRADOR);
+        }
+    }
+
+    function guardarBorrador() {
+        const vacio =
+            titulo.trim() === '' &&
+            tipoArte.trim() === '' &&
+            descripcion.trim() === '' &&
+            dinamicaId === '';
+
+        if (vacio) {
+            sessionStorage.removeItem(CLAVE_BORRADOR);
+            hayBorrador = false;
+            return;
+        }
+
+        const borrador: Borrador = {
+            titulo,
+            tipoArte,
+            descripcion,
+            dinamicaId
+        };
+        sessionStorage.setItem(CLAVE_BORRADOR, JSON.stringify(borrador));
+        hayBorrador = true;
+    }
+
+    function limpiarBorrador() {
+        sessionStorage.removeItem(CLAVE_BORRADOR);
+        titulo = '';
+        tipoArte = '';
+        descripcion = '';
+        dinamicaId = '';
+        hayBorrador = false;
+        mensaje = '';
+        esError = false;
+    }
+
+    async function cargarDinamicas() {
+        cargandoDinamicas = true;
+        try {
+            const respuesta = await fetch(
+                `${URL_BASE}/rest/v1/dinamicas?select=id,nombre&order=nombre.asc`,
+                { headers: cabeceras() }
+            );
+            if (respuesta.ok) {
+                dinamicas = await respuesta.json();
+            }
+        } catch (error) {
             console.error('Error al cargar dinámicas:', error);
-            mensaje = 'No se pudieron cargar las dinámicas creativas.';
-        } else {
-            dinamicas = data ?? [];
+        } finally {
+            cargandoDinamicas = false;
         }
-    });
-
-    function validar(): boolean {
-        const nuevosErrores: Record<string, string> = {};
-
-        if (!titulo.trim()) {
-            nuevosErrores.titulo = 'Escriba el título del proyecto.';
-        } else if (titulo.trim().length < 3) {
-            nuevosErrores.titulo = 'El título debe tener al menos 3 caracteres.';
-        } else if (titulo.trim().length > 100) {
-            nuevosErrores.titulo = 'El título no puede superar los 100 caracteres.';
-        }
-
-        if (!tipoArte) {
-            nuevosErrores.tipoArte = 'Seleccione un tipo de arte.';
-        }
-
-        if (descripcion.length > 500) {
-            nuevosErrores.descripcion = 'La descripción no puede superar los 500 caracteres.';
-        }
-
-        errores = nuevosErrores;
-
-        return Object.keys(nuevosErrores).length === 0;
     }
 
     async function registrarProyecto(evento: SubmitEvent) {
         evento.preventDefault();
         mensaje = '';
+        esError = false;
 
-        if (!validar()) {
+        if (!leerSesion()) {
+            esError = true;
+            mensaje = 'Debes iniciar sesión para registrar un proyecto.';
             return;
         }
 
         enviando = true;
-
         try {
-            const { error } = await supabase
-                .from('proyectos')
-                .insert({
+            const respuesta = await fetch(`${URL_BASE}/rest/v1/proyectos`, {
+                method: 'POST',
+                headers: {
+                    ...cabeceras(),
+                    Prefer: 'return=representation'
+                },
+                body: JSON.stringify({
                     titulo: titulo.trim(),
-                    tipo_arte: tipoArte,
+                    tipo_arte: tipoArte.trim(),
                     descripcion: descripcion.trim() || null,
-                    dinamica_id: dinamicaId ? Number(dinamicaId) : null,
-                    estado: 'borrador'
-                });
+                    estado: 'borrador',
+                    dinamica_id: dinamicaId ? Number(dinamicaId) : null
+                })
+            });
 
-            if (error) {
-                if (
-                    error.code === '42501' ||
-                    error.message.toLowerCase().includes('row-level security')
-                ) {
-                    mensaje = 'No tienes permiso para registrar proyectos. Inicia sesión.';
-                } else {
-                    throw error;
-                }
-
+            if (!respuesta.ok) {
+                esError = true;
+                mensaje = `No se pudo registrar el proyecto (respondió ${respuesta.status}).`;
                 return;
             }
 
-            mensaje = 'Proyecto artístico registrado correctamente.';
+            const filas = await respuesta.json();
+            if (!Array.isArray(filas) || filas.length === 0) {
+                esError = true;
+                mensaje = 'No tienes permiso para crear proyectos.';
+                return;
+            }
 
-            titulo = '';
-            tipoArte = '';
-            dinamicaId = '';
-            descripcion = '';
-            errores = {};
-
-            alRegistrar();
-
+            limpiarBorrador();
+            mensaje = 'Proyecto registrado correctamente.';
+            await alRegistrar();
         } catch (error) {
             console.error('Error al registrar proyecto:', error);
-            mensaje = 'Ocurrió un error al guardar el proyecto.';
-
+            esError = true;
+            mensaje = 'Error de conexión al guardar el proyecto.';
         } finally {
             enviando = false;
         }
     }
+
+    onMount(() => {
+        leerBorrador();
+        cargarDinamicas();
+    });
 </script>
 
-<section aria-labelledby="titulo-nuevo">
-    <h2 id="titulo-nuevo">Nuevo proyecto artístico</h2>
+<h2>Registrar nuevo proyecto</h2>
 
-    <form onsubmit={registrarProyecto} novalidate>
-        <label for="titulo">Título del proyecto</label>
-        <input
-            type="text"
-            id="titulo"
-            name="titulo"
-            bind:value={titulo}
-            required
-            aria-invalid={Boolean(errores.titulo)}
-            aria-describedby={errores.titulo ? 'titulo-error' : undefined}
-        />
+<form onsubmit={registrarProyecto} oninput={guardarBorrador} onchange={guardarBorrador}>
+    <label for="titulo">Título del proyecto</label>
+    <input
+        id="titulo"
+        name="titulo"
+        type="text"
+        bind:value={titulo}
+        required
+    />
 
-        {#if errores.titulo}
-            <p id="titulo-error" class="mensaje-error">
-                {errores.titulo}
-            </p>
-        {/if}
+    <label for="tipo_arte">Tipo de arte</label>
+    <input
+        id="tipo_arte"
+        name="tipo_arte"
+        type="text"
+        placeholder="Ej. Ilustración digital, Fotografía, Pintura"
+        bind:value={tipoArte}
+        required
+    />
 
-        <label for="tipo-arte">Tipo de arte</label>
-        <select
-            id="tipo-arte"
-            name="tipo-arte"
-            bind:value={tipoArte}
-            required
-            aria-invalid={Boolean(errores.tipoArte)}
-            aria-describedby={errores.tipoArte ? 'tipo-arte-error' : undefined}
-        >
-            <option value="">Seleccione un tipo de arte</option>
-            <option value="Ilustración digital">Ilustración digital</option>
-            <option value="Fotografía">Fotografía</option>
-            <option value="Pintura">Pintura</option>
-        </select>
+    <label for="dinamica">Dinámica artística</label>
+    <select id="dinamica" name="dinamica" bind:value={dinamicaId} disabled={cargandoDinamicas}>
+        <option value="">Sin dinámica</option>
+        {#each dinamicas as d (d.id)}
+            <option value={String(d.id)}>{d.nombre}</option>
+        {/each}
+    </select>
 
-        {#if errores.tipoArte}
-            <p id="tipo-arte-error" class="mensaje-error">
-                {errores.tipoArte}
-            </p>
-        {/if}
+    <label for="descripcion">Descripción</label>
+    <textarea
+        id="descripcion"
+        name="descripcion"
+        rows="3"
+        bind:value={descripcion}
+    ></textarea>
 
-        <label for="dinamica">Dinámica creativa</label>
-        <select
-            id="dinamica"
-            name="dinamica"
-            bind:value={dinamicaId}
-        >
-            <option value="">Sin dinámica</option>
-
-            {#each dinamicas as dinamica (dinamica.id)}
-                <option value={String(dinamica.id)}>
-                    {dinamica.nombre}
-                </option>
-            {/each}
-        </select>
-
-        <label for="descripcion">Descripción del proyecto</label>
-        <textarea
-            id="descripcion"
-            name="descripcion"
-            bind:value={descripcion}
-            aria-invalid={Boolean(errores.descripcion)}
-            aria-describedby={errores.descripcion ? 'descripcion-error' : undefined}
-        ></textarea>
-
-        {#if errores.descripcion}
-            <p id="descripcion-error" class="mensaje-error">
-                {errores.descripcion}
-            </p>
-        {/if}
-
+    <div style="display: flex; gap: 10px; align-items: center; margin-top: 12px;">
         <button type="submit" disabled={enviando}>
-            {enviando ? 'Registrando...' : 'Registrar proyecto'}
+            {enviando ? 'Guardando...' : 'Guardar proyecto'}
         </button>
 
-        {#if mensaje}
-            <p role="status">{mensaje}</p>
+        {#if hayBorrador}
+            <button type="button" onclick={limpiarBorrador} disabled={enviando}>
+                Descartar borrador
+            </button>
         {/if}
-    </form>
-</section>
+    </div>
+</form>
+
+{#if mensaje}
+    <p role={esError ? 'alert' : 'status'}>{mensaje}</p>
+{/if}
