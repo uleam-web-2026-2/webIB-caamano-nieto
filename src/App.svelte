@@ -22,6 +22,17 @@
         dinamicas: Dinamica | null;
     }
 
+    type Filtro = EstadoProyecto | 'todos';
+    const CLAVE_FILTRO = 'virtualart.filtro';
+
+    function leerFiltro(): Filtro {
+        const guardado = localStorage.getItem(CLAVE_FILTRO);
+        if (guardado === 'todos' || ESTADOS.includes(guardado as EstadoProyecto)) {
+            return guardado as Filtro;
+        }
+        return 'todos';
+    }
+
     let proyectos: Proyecto[] = $state([]);
     let cargando = $state(true);
     let error = $state('');
@@ -30,6 +41,19 @@
     let mostrarLogin = $state(false);
     let usuario = $state<string | null>(null);
     let avisoListado = $state('');
+    let filtro: Filtro = $state(leerFiltro());
+
+    let proyectosFiltrados = $derived(
+        filtro === 'todos'
+            ? proyectos
+            : proyectos.filter((p) => p.estado === filtro)
+    );
+
+    function cambiarFiltro(evento: Event) {
+        const valor = (evento.target as HTMLSelectElement).value as Filtro;
+        filtro = valor;
+        localStorage.setItem(CLAVE_FILTRO, valor);
+    }
 
     function sincronizarSesion() {
         const guardada = leerSesion();
@@ -172,6 +196,16 @@
         </button>
 
     {:else}
+        <div style="margin-bottom: 16px; max-width: 280px;">
+            <label for="filtro-estado">Filtrar por estado</label>
+            <select id="filtro-estado" value={filtro} onchange={cambiarFiltro}>
+                <option value="todos">Todos</option>
+                {#each ESTADOS as est}
+                    <option value={est}>{nombreEstado(est)}</option>
+                {/each}
+            </select>
+        </div>
+
         <table>
             <caption>Listado de mis proyectos artísticos</caption>
 
@@ -186,7 +220,7 @@
             </thead>
 
             <tbody>
-                {#each proyectos as proyecto (proyecto.id)}
+                {#each proyectosFiltrados as proyecto (proyecto.id)}
                     <tr>
                         <td>{proyecto.titulo}</td>
                         <td>{proyecto.tipo_arte}</td>
@@ -217,7 +251,9 @@
                 {:else}
                     <tr>
                         <td colspan="5">
-                            Todavía no hay proyectos registrados.
+                            {proyectos.length === 0
+                                ? 'No hay proyectos.'
+                                : 'Ningún proyecto coincide con el filtro.'}
                         </td>
                     </tr>
                 {/each}
