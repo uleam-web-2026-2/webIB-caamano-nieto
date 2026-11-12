@@ -102,7 +102,7 @@
         let codigo = 0;
 
         try {
-            ({ filas, codigo } = await cambiarEstadoProyecto(id, nuevo));
+            ({ filas, codigo } = await cambiarEstadoProyecto(id, proyecto.estado, nuevo));
         } catch (e) {
             if (e instanceof SesionVencida) {
                 terminarSesion('Su sesión venció. Inicie sesión otra vez.');
@@ -119,7 +119,8 @@
         }
 
         if (filas.length === 0) {
-            avisoListado = 'Error: el proyecto no cambió. No tiene permiso.';
+            avisoListado = 'Error: el proyecto no cambió (sin permiso o el estado ya había cambiado en otra pestaña).';
+            await cargarProyectos();
             return;
         }
 
