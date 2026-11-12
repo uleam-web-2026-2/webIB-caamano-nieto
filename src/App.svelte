@@ -3,9 +3,9 @@
     import Formulario from './Formulario.svelte';
     import DetalleProyecto from './DetalleProyecto.svelte';
     import Login from './Login.svelte';
-    import { supabase } from './lib/supabase';
+    import { leerSesion, guardarSesion } from './lib/rest';
     import { ESTADOS, nombreEstado, puedeCambiar, type EstadoProyecto } from './lib/estado';
-    import { cambiarEstadoProyecto } from './lib/proyectos';
+    import { cargarProyectosRest, cambiarEstadoProyecto, SesionVencida } from './lib/proyectos';
 
     interface Dinamica {
         id: number;
@@ -29,37 +29,33 @@
 
     let mostrarLogin = $state(false);
     let usuario = $state<string | null>(null);
-    let tokenActual = $state<string | null>(null);
     let avisoListado = $state('');
+
+    function sincronizarSesion() {
+        const guardada = leerSesion();
+        usuario = guardada?.correo ?? null;
+    }
+
+    function terminarSesion(mensajeAviso: string) {
+        guardarSesion(null);
+        usuario = null;
+        avisoListado = mensajeAviso;
+    }
 
     async function cargarProyectos() {
         cargando = true;
         error = '';
 
         try {
-            const { data, error: errorSupabase } = await supabase
-                .from('proyectos')
-                .select(`
-                    id,
-                    titulo,
-                    tipo_arte,
-                    descripcion,
-                    estado,
-                    dinamica_id,
-                    dinamicas!proyectos_dinamica_id_fkey (
-                        id,
-                        nombre
-                    )
-                `)
-                .order('id', { ascending: true });
-
-            if (errorSupabase) {
-                throw errorSupabase;
-            }
-
-            proyectos = (data ?? []) as unknown as Proyecto[];
+            const data = await cargarProyectosRest();
+            proyectos = data as Proyecto[];
 
         } catch (e) {
+            if (e instanceof SesionVencida) {
+                terminarSesion('Su sesión venció. Inicie sesión otra vez.');
+                await cargarProyectos();
+                return;
+            }
             console.error('Error al cargar proyectos:', e);
             error = 'No se pudieron cargar los proyectos.';
 
@@ -82,8 +78,12 @@
         let codigo = 0;
 
         try {
-            ({ filas, codigo } = await cambiarEstadoProyecto(id, nuevo, tokenActual));
+            ({ filas, codigo } = await cambiarEstadoProyecto(id, nuevo));
         } catch (e) {
+            if (e instanceof SesionVencida) {
+                terminarSesion('Su sesión venció. Inicie sesión otra vez.');
+                return;
+            }
             console.error(e);
             avisoListado = 'Error: no hubo respuesta. El proyecto no cambió.';
             return;
@@ -117,23 +117,12 @@
 
     function cerrarLogin() {
         mostrarLogin = false;
+        sincronizarSesion();
     }
 
     onMount(() => {
+        sincronizarSesion();
         cargarProyectos();
-
-        supabase.auth.getSession().then(({ data }) => {
-            usuario = data.session?.user.email ?? null;
-            tokenActual = data.session?.access_token ?? null;
-        });
-
-        const { data: { subscription } } =
-            supabase.auth.onAuthStateChange((_evento, sesion) => {
-                usuario = sesion?.user.email ?? null;
-                tokenActual = sesion?.access_token ?? null;
-            });
-
-        return () => subscription.unsubscribe();
     });
 </script>
 
@@ -149,7 +138,7 @@
             class="boton-acceso"
             onclick={abrirLogin}
         >
-            {usuario ? 'Mi cuenta' : 'Iniciar sesión'}
+            {usuario ? `Mi cuenta (${usuario})` : 'Iniciar sesión'}
         </button>
     </nav>
 </header>
@@ -164,6 +153,10 @@
                 cerrar={cerrarDetalle}
             />
         {/key}
+    {/if}
+
+    {#if avisoListado}
+        <p id="aviso-listado" role="status">{avisoListado}</p>
     {/if}
 
     {#if cargando}
@@ -230,10 +223,6 @@
                 {/each}
             </tbody>
         </table>
-
-        {#if avisoListado}
-            <p id="aviso-listado" role="status">{avisoListado}</p>
-        {/if}
     {/if}
 
     <section id="formulario">
@@ -246,5 +235,5 @@
 </footer>
 
 {#if mostrarLogin}
-    <Login cerrar={cerrarLogin} />
+    <Login cerrar={cerrarLogin} alCambiarSesion={sincronizarSesion} />
 {/if}

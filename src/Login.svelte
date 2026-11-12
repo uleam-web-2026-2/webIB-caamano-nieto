@@ -1,11 +1,13 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { supabase } from './lib/supabase';
+    import { URL_BASE, CLAVE_PUBLICA, guardarSesion, leerSesion } from './lib/rest';
 
     let {
-        cerrar
+        cerrar,
+        alCambiarSesion = () => {}
     }: {
         cerrar: () => void;
+        alCambiarSesion?: () => void;
     } = $props();
 
     let dialogo: HTMLDialogElement;
@@ -19,18 +21,9 @@
 
     onMount(() => {
         dialogo.showModal();
-
-        supabase.auth.getSession().then(({ data }) => {
-            usuario = data.session?.user.email ?? null;
-            cargando = false;
-        });
-
-        const { data: { subscription } } =
-            supabase.auth.onAuthStateChange((_evento, sesion) => {
-                usuario = sesion?.user.email ?? null;
-            });
-
-        return () => subscription.unsubscribe();
+        const guardada = leerSesion();
+        usuario = guardada?.correo ?? null;
+        cargando = false;
     });
 
     function cerrarVentana() {
@@ -39,23 +32,38 @@
 
     async function iniciarSesion(evento: SubmitEvent) {
         evento.preventDefault();
-
         mensaje = '';
         procesando = true;
 
         try {
-            const { error } = await supabase.auth.signInWithPassword({
-                email: correo.trim(),
-                password: contrasena
+            const respuesta = await fetch(`${URL_BASE}/auth/v1/token?grant_type=password`, {
+                method: 'POST',
+                headers: {
+                    apikey: CLAVE_PUBLICA,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    email: correo.trim(),
+                    password: contrasena
+                })
             });
 
-            if (error) {
+            if (!respuesta.ok) {
                 mensaje = 'Correo o contraseña incorrectos.';
                 return;
             }
 
+            const sesion = await respuesta.json();
+            guardarSesion({
+                token: sesion.access_token,
+                correo: sesion.user.email
+            });
+
+            usuario = sesion.user.email;
+            correo = '';
             contrasena = '';
             mensaje = 'Sesión iniciada correctamente.';
+            alCambiarSesion();
 
         } catch (error) {
             console.error('Error de autenticación:', error);
@@ -66,29 +74,13 @@
         }
     }
 
-    async function cerrarSesion() {
-        mensaje = '';
-        procesando = true;
-
-        try {
-            const { error } = await supabase.auth.signOut();
-
-            if (error) {
-                throw error;
-            }
-
-            usuario = null;
-            correo = '';
-            contrasena = '';
-            mensaje = 'Sesión cerrada correctamente.';
-
-        } catch (error) {
-            console.error('Error al cerrar sesión:', error);
-            mensaje = 'No se pudo cerrar la sesión.';
-
-        } finally {
-            procesando = false;
-        }
+    function cerrarSesion() {
+        guardarSesion(null);
+        usuario = null;
+        correo = '';
+        contrasena = '';
+        mensaje = 'Sesión cerrada correctamente.';
+        alCambiarSesion();
     }
 </script>
 
@@ -128,7 +120,7 @@
             onclick={cerrarSesion}
             disabled={procesando}
         >
-            {procesando ? 'Cerrando sesión...' : 'Cerrar sesión'}
+            Cerrar sesión
         </button>
 
     {:else}
