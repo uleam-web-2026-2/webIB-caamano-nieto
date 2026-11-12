@@ -4,8 +4,8 @@
     import DetalleProyecto from './DetalleProyecto.svelte';
     import Login from './Login.svelte';
     import { supabase } from './lib/supabase';
-
-    type Estado = 'borrador' | 'publicado' | 'finalizado';
+    import { ESTADOS, nombreEstado, puedeCambiar, type EstadoProyecto } from './lib/estado';
+    import { cambiarEstadoProyecto } from './lib/proyectos';
 
     interface Dinamica {
         id: number;
@@ -17,7 +17,7 @@
         titulo: string;
         tipo_arte: string;
         descripcion: string | null;
-        estado: Estado;
+        estado: EstadoProyecto;
         dinamica_id: number | null;
         dinamicas: Dinamica | null;
     }
@@ -29,6 +29,8 @@
 
     let mostrarLogin = $state(false);
     let usuario = $state<string | null>(null);
+    let tokenActual = $state<string | null>(null);
+    let avisoListado = $state('');
 
     async function cargarProyectos() {
         cargando = true;
@@ -66,15 +68,39 @@
         }
     }
 
-    function mostrarEstado(estado: Estado): string {
-        switch (estado) {
-            case 'borrador':
-                return 'Borrador';
-            case 'publicado':
-                return 'Publicado';
-            case 'finalizado':
-                return 'Finalizado';
+    async function cambiarEstado(id: number, nuevo: EstadoProyecto) {
+        const proyecto = proyectos.find((p) => p.id === id);
+        if (!proyecto) return;
+
+        if (!puedeCambiar(proyecto.estado, nuevo)) {
+            avisoListado = `No se puede pasar de «${nombreEstado(proyecto.estado)}» a «${nombreEstado(nuevo)}».`;
+            return;
         }
+
+        avisoListado = 'Guardando...';
+        let filas: any[] = [];
+        let codigo = 0;
+
+        try {
+            ({ filas, codigo } = await cambiarEstadoProyecto(id, nuevo, tokenActual));
+        } catch (e) {
+            console.error(e);
+            avisoListado = 'Error: no hubo respuesta. El proyecto no cambió.';
+            return;
+        }
+
+        if (codigo !== 200) {
+            avisoListado = `Error: el proyecto no cambió (respondió ${codigo}).`;
+            return;
+        }
+
+        if (filas.length === 0) {
+            avisoListado = 'Error: el proyecto no cambió. No tiene permiso.';
+            return;
+        }
+
+        proyecto.estado = filas[0].estado;
+        avisoListado = `El proyecto "${proyecto.titulo}" pasó a «${nombreEstado(nuevo)}».`;
     }
 
     function abrirDetalle(id: number) {
@@ -98,11 +124,13 @@
 
         supabase.auth.getSession().then(({ data }) => {
             usuario = data.session?.user.email ?? null;
+            tokenActual = data.session?.access_token ?? null;
         });
 
         const { data: { subscription } } =
             supabase.auth.onAuthStateChange((_evento, sesion) => {
                 usuario = sesion?.user.email ?? null;
+                tokenActual = sesion?.access_token ?? null;
             });
 
         return () => subscription.unsubscribe();
@@ -172,7 +200,7 @@
                         <td>
                             {proyecto.dinamicas?.nombre ?? 'Sin dinámica'}
                         </td>
-                        <td>{mostrarEstado(proyecto.estado)}</td>
+                        <td>{nombreEstado(proyecto.estado)}</td>
                         <td>
                             <button
                                 type="button"
@@ -180,6 +208,17 @@
                             >
                                 Ver
                             </button>
+
+                            {#each ESTADOS as nuevo}
+                                {#if puedeCambiar(proyecto.estado, nuevo)}
+                                    <button
+                                        type="button"
+                                        onclick={() => cambiarEstado(proyecto.id, nuevo)}
+                                    >
+                                        Pasar a {nombreEstado(nuevo)}
+                                    </button>
+                                {/if}
+                            {/each}
                         </td>
                     </tr>
                 {:else}
@@ -191,6 +230,10 @@
                 {/each}
             </tbody>
         </table>
+
+        {#if avisoListado}
+            <p id="aviso-listado" role="status">{avisoListado}</p>
+        {/if}
     {/if}
 
     <section id="formulario">

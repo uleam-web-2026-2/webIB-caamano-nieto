@@ -97,3 +97,11 @@ ON public.versiones_proyecto
 FOR SELECT
 TO anon, authenticated
 USING (visible_publicamente = true);
+
+grant update on proyectos to authenticated;
+
+create policy "Con sesion se cambian proyectos"
+on proyectos for update
+to authenticated
+using (true)
+with check (true);
