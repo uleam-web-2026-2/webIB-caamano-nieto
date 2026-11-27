@@ -45,3 +45,14 @@
 * **¿Qué pasa si intenta escribir sin red? ¿Por qué está bien esta semana?** Al llenar `#formulario` y pulsar *Registrar proyecto*, aparece `"Ocurrió un error al guardar el proyecto."`. Está bien esta semana porque la regla de arquitectura es escribir primero en la fuente (Supabase) y las escrituras no se cachean; guardar acciones offline en IndexedDB para sincronizarlas después corresponde a la semana 14.
 * **Cierren sesión, corten la red y recarguen. ¿Qué se ve? ¿Por qué?** Aunque el botón superior vuelve a mostrar *Iniciar sesión*, la tabla de *Mis proyectos artísticos* sigue mostrando los datos guardados en caché (`Atardecer en Manta`, `Naturaleza urbana`, etc.). Esto ocurre porque `public/sw.js` guarda las respuestas HTTP en `virtual-art-v1` indexadas por la URL de la petición `GET` (`proyectos?select=...`), independientemente de si la sesión en `localStorage` se cerró después.
 * **¿Qué pasaría en una computadora compartida?** Si un artista consulta sus proyectos privados en una computadora compartida y cierra sesión, otra persona que abra Virtual Art en ese navegador sin internet (o inspeccione `Almacenamiento en caché` en DevTools) podría ver los datos privados de los proyectos que quedaron guardados en `virtual-art-v1`. Para mitigarlo en producción, al cerrar sesión debería borrarse también la caché de datos o separarse por usuario.
+## Semana 10: Dónde vive cada cosa
+
+| Dato | Dónde vive | Clave / Ubicación | Motivo de la decisión |
+| :--- | :--- | :--- | :--- |
+| Proyectos y estados | Base de datos (Supabase) | Tabla `proyectos` | Es la fuente de verdad compartida; siempre se escribe primero aquí mediante `PATCH` antes de actualizar la vista. |
+| Sesión de usuario | `localStorage` | `virtualart.sesion` | Permite que el token JWT y el correo sobrevivan al recargar la página o cerrar la pestaña hasta que el usuario cierre sesión o el token expire (`401`). |
+| Filtro del listado | `localStorage` | `virtualart.filtro` | Guarda la preferencia de visualización del usuario entre recargas, validando siempre que el valor leído sea un estado permitido. |
+| Borrador del formulario | `sessionStorage` | `virtualart.borrador` | Protege el trabajo en curso si la pestaña se recarga por accidente, pero se aísla a la sesión de esa pestaña y se limpia al guardar o descartar. |
+
+### Control de concurrencia («La copia vieja»)
+Para evitar que una pestaña desactualizada sobrescriba cambios realizados en otra sesión simultánea, las peticiones `PATCH` incluyen tanto el identificador como el estado actual conocido por el cliente (`?id=eq.{id}&estado=eq.{estadoActual}`) junto con la cabecera `Prefer: return=representation`. Si otro cliente ya modificó el registro, Supabase devuelve `0` filas (`[]`), la interfaz bloquea la mutación local, notifica al usuario y recarga el estado real desde el servidor.

@@ -1,10 +1,12 @@
-// Tipos de datos del proyecto Virtual Art
-// Hito 2 - Cliente Web
+// Virtual Art
+// Hito 3 - Cliente Web
+// Tipos de datos compartidos
 
 export type EstadoProyecto =
     'borrador' | 'publicado' | 'finalizado';
 
-// Tabla: dinamicas
+export type Filtro = EstadoProyecto | 'todos';
+
 export interface Dinamica {
     id: number;
     nombre: string;
@@ -12,7 +14,6 @@ export interface Dinamica {
     creado_en: string;
 }
 
-// Tabla: proyectos
 export interface Proyecto {
     id: number;
     titulo: string;
@@ -23,7 +24,6 @@ export interface Proyecto {
     creado_en: string;
 }
 
-// Tabla: versiones_proyecto
 export interface VersionProyecto {
     id: number;
     proyecto_id: number;
@@ -34,7 +34,31 @@ export interface VersionProyecto {
     creado_en: string;
 }
 
-// Proyecto con su dinámica relacionada
 export interface ProyectoConDinamica extends Proyecto {
     dinamicas: Dinamica | null;
+}
+
+export type DinamicaResumen = Pick<
+    Dinamica,
+    'id' | 'nombre'
+>;
+
+export interface ProyectoListado
+    extends Omit<Proyecto, 'creado_en'> {
+    dinamicas: DinamicaResumen | null;
+}
+
+export interface ProyectoDetalle
+    extends Omit<Proyecto, 'creado_en' | 'dinamica_id'> {
+    dinamicas: Pick<
+        Dinamica,
+        'id' | 'nombre' | 'descripcion'
+    > | null;
+}
+
+export interface Borrador {
+    titulo: string;
+    tipoArte: string;
+    descripcion: string;
+    dinamicaId: string;
 }
