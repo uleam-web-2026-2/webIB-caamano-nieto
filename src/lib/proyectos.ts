@@ -1,51 +1,94 @@
-import { URL_BASE, cabeceras } from './rest';
-import type { EstadoProyecto } from './estado';
+import { URL_BASE } from './rest';
 
-export class SesionVencida extends Error {}
+import {
+    peticionRest,
+    SesionVencida
+} from './http';
+
+import type {
+    EstadoProyecto,
+    ProyectoListado,
+    ProyectoDetalle
+} from '../tipos';
+
+export { SesionVencida };
 
 export interface ResultadoCambio {
     codigo: number;
-    filas: any[];
+    filas: ProyectoListado[];
 }
 
-export async function cargarProyectosRest(): Promise<any[]> {
-    const respuesta = await fetch(
-        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`,
-        { headers: cabeceras() }
+// Cargar listado de proyectos
+export async function cargarProyectosRest():
+    Promise<ProyectoListado[]> {
+
+    const respuesta = await peticionRest(
+        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`
     );
 
-    if (respuesta.status === 401) {
-        throw new SesionVencida();
-    }
-
     if (!respuesta.ok) {
-        throw new Error('Supabase respondió ' + respuesta.status);
+        throw new Error(
+            'Supabase respondió ' + respuesta.status
+        );
     }
 
     return await respuesta.json();
 }
 
+// Cargar detalle de un proyecto
+export async function cargarDetalleProyecto(
+    id: number
+): Promise<ProyectoDetalle> {
+
+    const respuesta = await peticionRest(
+        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,dinamicas!proyectos_dinamica_id_fkey(id,nombre,descripcion)&id=eq.${id}`
+    );
+
+    if (!respuesta.ok) {
+        throw new Error(
+            'Supabase respondió ' + respuesta.status
+        );
+    }
+
+    const filas: ProyectoDetalle[] =
+        await respuesta.json();
+
+    if (filas.length === 0) {
+        throw new Error('Proyecto no encontrado');
+    }
+
+    return filas[0];
+}
+
+// Cambiar estado de un proyecto
 export async function cambiarEstadoProyecto(
     id: number,
     estadoActual: EstadoProyecto,
     nuevo: EstadoProyecto
 ): Promise<ResultadoCambio> {
-    const respuesta = await fetch(
-        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&estado=eq.${estadoActual}`,
+
+    const respuesta = await peticionRest(
+        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&estado=eq.${estadoActual}&select=id,titulo,tipo_arte,descripcion,estado,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)`,
         {
             method: 'PATCH',
+
             headers: {
-                ...cabeceras(),
                 Prefer: 'return=representation'
             },
-            body: JSON.stringify({ estado: nuevo })
+
+            body: JSON.stringify({
+                estado: nuevo
+            })
         }
     );
 
-    if (respuesta.status === 401) {
-        throw new SesionVencida();
-    }
+    const filas: ProyectoListado[] =
+        respuesta.ok
+            ? await respuesta.json()
+            : [];
 
-    const filas = respuesta.ok ? await respuesta.json() : [];
-    return { codigo: respuesta.status, filas };
+    return {
+        codigo: respuesta.status,
+        filas
+    };
 }

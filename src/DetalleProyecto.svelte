@@ -1,88 +1,73 @@
+
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { supabase } from './lib/supabase';
 
-    let { proyectoId, cerrar }: {
+    import {
+        cargarDetalleProyecto
+    } from './lib/proyectos';
+
+    import { SesionVencida } from './lib/http';
+
+    import { nombreEstado } from './lib/estado';
+
+    import type { ProyectoDetalle } from './tipos';
+
+    let {
+        proyectoId,
+        cerrar
+    }: {
         proyectoId: number;
         cerrar: () => void;
     } = $props();
 
-    interface Dinamica {
-        id: number;
-        nombre: string;
-        descripcion: string | null;
-    }
-
-    interface ProyectoDetalle {
-        id: number;
-        titulo: string;
-        tipo_arte: string;
-        descripcion: string | null;
-        estado: 'borrador' | 'publicado' | 'finalizado';
-        dinamicas: Dinamica | null;
-    }
-
     let proyecto = $state<ProyectoDetalle | null>(null);
     let cargando = $state(true);
     let error = $state('');
+    let aviso = $state('');
 
-    async function cargarDetalle(id: number) {
+    async function cargarDetalle() {
         cargando = true;
         error = '';
+        aviso = '';
         proyecto = null;
 
         try {
-            const { data, error: errorSupabase } = await supabase
-                .from('proyectos')
-                .select(`
-                    id,
-                    titulo,
-                    tipo_arte,
-                    descripcion,
-                    estado,
-                    dinamicas!proyectos_dinamica_id_fkey (
-                        id,
-                        nombre,
-                        descripcion
-                    )
-                `)
-                .eq('id', id)
-                .single();
 
-            if (errorSupabase) {
-                throw errorSupabase;
+            try {
+                proyecto = await cargarDetalleProyecto(proyectoId);
+
+            } catch (e) {
+
+                if (!(e instanceof SesionVencida)) {
+                    throw e;
+                }
+
+                aviso =
+                    'Su sesión venció. Puede consultar el detalle sin iniciar sesión.';
+
+                // Reintentar consulta pública una sola vez
+                proyecto = await cargarDetalleProyecto(proyectoId);
             }
 
-            proyecto = data as unknown as ProyectoDetalle;
-
         } catch (e) {
+
             console.error('Error al cargar detalle:', e);
-            error = 'No se pudo cargar el detalle del proyecto.';
+
+            error =
+                'No se pudo cargar el detalle del proyecto.';
 
         } finally {
             cargando = false;
         }
     }
 
-    function mostrarEstado(estado: ProyectoDetalle['estado']) {
-        switch (estado) {
-            case 'borrador':
-                return 'Borrador';
-
-            case 'publicado':
-                return 'Publicado';
-
-            case 'finalizado':
-                return 'Finalizado';
-        }
-    }
-
     onMount(() => {
-        cargarDetalle(proyectoId);
+        cargarDetalle();
     });
 </script>
 
 <section aria-labelledby="titulo-detalle">
+
     <button type="button" onclick={cerrar}>
         Volver al listado
     </button>
@@ -91,15 +76,28 @@
         Detalle del proyecto artístico
     </h2>
 
+    {#if aviso}
+
+        <p role="status">{aviso}</p>
+
+    {/if}
+
     {#if cargando}
+
         <p role="status">
             Cargando detalle del proyecto...
         </p>
 
     {:else if error}
+
         <p role="alert">{error}</p>
 
+        <button type="button" onclick={cargarDetalle}>
+            Reintentar
+        </button>
+
     {:else if proyecto}
+
         <h3>{proyecto.titulo}</h3>
 
         <p>
@@ -109,7 +107,7 @@
 
         <p>
             <strong>Estado:</strong>
-            {mostrarEstado(proyecto.estado)}
+            {nombreEstado(proyecto.estado)}
         </p>
 
         <p>
@@ -120,6 +118,7 @@
         <h3>Dinámica creativa relacionada</h3>
 
         {#if proyecto.dinamicas}
+
             <p>
                 <strong>Nombre:</strong>
                 {proyecto.dinamicas.nombre}
@@ -129,10 +128,15 @@
                 <strong>Descripción:</strong>
                 {proyecto.dinamicas.descripcion ?? 'Sin descripción'}
             </p>
+
         {:else}
+
             <p>
                 Este proyecto no tiene una dinámica asociada.
             </p>
+
         {/if}
+
     {/if}
+
 </section>

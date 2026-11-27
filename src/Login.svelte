@@ -1,72 +1,81 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { URL_BASE, CLAVE_PUBLICA, guardarSesion, leerSesion } from './lib/rest';
+
+    import {
+        URL_BASE,
+        CLAVE_PUBLICA
+    } from './lib/rest';
+
+    import { sesion } from './stores/sesion.svelte';
 
     let {
-        cerrar,
-        alCambiarSesion = () => {}
+        cerrar
     }: {
         cerrar: () => void;
-        alCambiarSesion?: () => void;
     } = $props();
 
     let dialogo: HTMLDialogElement;
 
     let correo = $state('');
     let contrasena = $state('');
-    let usuario = $state<string | null>(null);
-    let cargando = $state(true);
     let procesando = $state(false);
     let mensaje = $state('');
 
     onMount(() => {
         dialogo.showModal();
-        const guardada = leerSesion();
-        usuario = guardada?.correo ?? null;
-        cargando = false;
+        sesion.sincronizar();
     });
 
-    function cerrarVentana() {
+    function cerrarModal() {
         dialogo.close();
     }
 
     async function iniciarSesion(evento: SubmitEvent) {
         evento.preventDefault();
-        mensaje = '';
+
+        if (procesando) return;
+
         procesando = true;
+        mensaje = '';
 
         try {
-            const respuesta = await fetch(`${URL_BASE}/auth/v1/token?grant_type=password`, {
-                method: 'POST',
-                headers: {
-                    apikey: CLAVE_PUBLICA,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    email: correo.trim(),
-                    password: contrasena
-                })
-            });
+            const respuesta = await fetch(
+                `${URL_BASE}/auth/v1/token?grant_type=password`,
+                {
+                    method: 'POST',
+
+                    headers: {
+                        apikey: CLAVE_PUBLICA,
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify({
+                        email: correo.trim(),
+                        password: contrasena
+                    })
+                }
+            );
 
             if (!respuesta.ok) {
                 mensaje = 'Correo o contraseña incorrectos.';
                 return;
             }
 
-            const sesion = await respuesta.json();
-            guardarSesion({
-                token: sesion.access_token,
-                correo: sesion.user.email
+            const datos = await respuesta.json();
+
+            sesion.iniciar({
+                token: datos.access_token,
+                correo: datos.user.email
             });
 
-            usuario = sesion.user.email;
             correo = '';
             contrasena = '';
+
             mensaje = 'Sesión iniciada correctamente.';
-            alCambiarSesion();
 
         } catch (error) {
-            console.error('Error de autenticación:', error);
+            console.error(error);
+
             mensaje = 'No se pudo conectar con Supabase.';
 
         } finally {
@@ -75,12 +84,12 @@
     }
 
     function cerrarSesion() {
-        guardarSesion(null);
-        usuario = null;
+        sesion.cerrar();
+
         correo = '';
         contrasena = '';
+
         mensaje = 'Sesión cerrada correctamente.';
-        alCambiarSesion();
     }
 </script>
 
@@ -91,58 +100,65 @@
     aria-labelledby="titulo-login"
 >
     <div class="modal-encabezado">
+
         <div>
             <p class="modal-marca">✦ VIRTUAL ART</p>
+
             <h2 id="titulo-login">
-                {usuario ? 'Mi cuenta' : 'Bienvenido, artista'}
+                {sesion.autenticado
+                    ? 'Mi cuenta'
+                    : 'Bienvenido a Virtual Art'}
             </h2>
         </div>
 
         <button
             type="button"
             class="modal-cerrar"
-            onclick={cerrarVentana}
+            onclick={cerrarModal}
             aria-label="Cerrar ventana"
         >
             ×
         </button>
+
     </div>
 
-    {#if cargando}
-        <p role="status">Comprobando sesión...</p>
+    {#if sesion.autenticado}
 
-    {:else if usuario}
-        <p>Has iniciado sesión como:</p>
-        <p><strong>{usuario}</strong></p>
+        <p>Sesión iniciada como:</p>
+
+        <p>
+            <strong>{sesion.usuario}</strong>
+        </p>
 
         <button
             type="button"
             onclick={cerrarSesion}
-            disabled={procesando}
         >
             Cerrar sesión
         </button>
 
     {:else}
-        <p class="modal-descripcion">
-            Inicia sesión para compartir tus proyectos artísticos.
-        </p>
 
         <form onsubmit={iniciarSesion}>
-            <label for="correo">Correo electrónico</label>
+
+            <label for="correo">
+                Correo electrónico
+            </label>
+
             <input
                 id="correo"
-                name="correo"
                 type="email"
                 bind:value={correo}
                 autocomplete="username"
                 required
             />
 
-            <label for="contrasena">Contraseña</label>
+            <label for="contrasena">
+                Contraseña
+            </label>
+
             <input
                 id="contrasena"
-                name="contrasena"
                 type="password"
                 bind:value={contrasena}
                 autocomplete="current-password"
@@ -151,15 +167,23 @@
 
             <button
                 type="submit"
-                class="modal-enviar"
                 disabled={procesando}
             >
-                {procesando ? 'Ingresando...' : 'Iniciar sesión'}
+                {procesando
+                    ? 'Iniciando sesión...'
+                    : 'Iniciar sesión'}
             </button>
+
         </form>
+
     {/if}
 
     {#if mensaje}
-        <p role="status">{mensaje}</p>
+
+        <p role="status">
+            {mensaje}
+        </p>
+
     {/if}
+
 </dialog>
