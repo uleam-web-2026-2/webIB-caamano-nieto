@@ -1,0 +1,11 @@
+# Taller 13 — Casos sin red
+
+Probados con `npm run build` y `npm run preview`, en Chrome, el 27 de noviembre de 2026.
+
+| Caso | Qué hicimos | Qué se vio | Por qué |
+| --- | --- | --- | --- |
+| 1 Una sola visita | Borramos datos del sitio, recargamos con red una vez, iniciamos sesión, activamos "Sin conexión" y recargamos. | Abre la interfaz de Virtual Art pero el listado dice: `No se pudieron cargar los proyectos.` | El evento `install` guardó la aplicación base (`/`, `/manifest.webmanifest`, íconos y `/assets/`), pero la primera visita no está controlada por el service worker; las peticiones `GET` (`proyectos` y `dinamicas`) de esa visita no pasaron por `fetch` ni se guardaron en caché. |
+| 2 Segunda visita | Volvimos a red, recargamos, abrimos el detalle de un proyecto (`Atardecer en Manta`) y regresamos al listado; luego activamos "Sin conexión" y recargamos. | Abre Virtual Art y muestra la tabla completa de `Mis proyectos artísticos` guardados. | En la segunda visita el evento `fetch` interceptó las peticiones `GET` de la página y de Supabase con estrategia primero red y guardó una copia en `virtual-art-v1`, la cual respondió al fallar la red. |
+| 3 El detalle visitado | Sin conexión, abrimos nuevamente el detalle del proyecto visitado en el caso 2 (`Atardecer en Manta`). | Muestra todos los datos del detalle del proyecto artístico visitado sin errores. | Al abrirlo con red, `fetch` interceptó esa petición `GET` específica a Supabase y guardó la respuesta en caché, por lo que `primeroRed` devolvió la copia guardada. |
+| 4 Un detalle no visitado | Sin conexión, regresamos al listado e intentamos abrir el detalle de un proyecto artístico que no habíamos visitado antes (`Naturaleza urbana`). | Se queda mostrando el texto: `Cargando detalle del proyecto...` | El evento `fetch` intentó ir primero a la red y al fallar buscó en caché, pero esa petición `GET` nunca se había hecho con red ni se guardó en `install`, devolviendo `Response.error()`. |
+| 5 Escribir sin red | Sin conexión, entramos a `#formulario` e intentamos registrar un nuevo proyecto artístico (`PRUEBA`). | Muestra el aviso: `Ocurrió un error al guardar el proyecto.` | El evento `fetch` ignora peticiones que no son `GET` (`if (e.request.method !== "GET") return`), dejando que la escritura (`POST`) vaya directo a la red y falle sin conexión. |
