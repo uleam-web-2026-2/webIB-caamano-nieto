@@ -39,9 +39,56 @@
         mostrarLogin = false;
     }
 
+    // Formatear fecha de la copia
+    function formatearFecha(fecha: string | null): string {
+
+        if (!fecha) {
+            return 'Fecha no disponible';
+        }
+
+        const dato = new Date(fecha);
+
+        if (Number.isNaN(dato.getTime())) {
+            return 'Fecha no disponible';
+        }
+
+        return dato.toLocaleString('es-EC', {
+            dateStyle: 'short',
+            timeStyle: 'medium'
+        });
+    }
+
+    // Actualizar listado al cambiar la conexión
+    function actualizarConexion() {
+        estadoProyectos.cargarProyectos();
+    }
+
     onMount(() => {
         sesion.sincronizar();
+
         estadoProyectos.cargarProyectos();
+
+        window.addEventListener(
+            'online',
+            actualizarConexion
+        );
+
+        window.addEventListener(
+            'offline',
+            actualizarConexion
+        );
+
+        return () => {
+            window.removeEventListener(
+                'online',
+                actualizarConexion
+            );
+
+            window.removeEventListener(
+                'offline',
+                actualizarConexion
+            );
+        };
     });
 </script>
 
@@ -96,6 +143,23 @@
 
     {:else}
 
+        {#if estadoProyectos.desdeCache}
+
+            <div class="aviso-cache" role="status">
+
+                <strong>
+                    Mostrando una copia de los proyectos.
+                </strong>
+
+                <p>
+                    Datos guardados el
+                    {formatearFecha(estadoProyectos.fechaCache)}.
+                </p>
+
+            </div>
+
+        {/if}
+
         <FiltroEstado
             filtro={estadoProyectos.filtro}
             alCambiar={estadoProyectos.cambiarFiltro}
@@ -131,3 +195,25 @@
     <Login cerrar={cerrarLogin} />
 
 {/if}
+
+<style>
+    .aviso-cache {
+        background-color: #fff4dc;
+        border: 1px solid #d6a54c;
+        border-left: 5px solid #b7791f;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin: 16px 0;
+        color: #704b10;
+    }
+
+    .aviso-cache strong {
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .aviso-cache p {
+        margin: 0;
+        font-size: 0.9rem;
+    }
+</style>

@@ -18,9 +18,16 @@ export interface ResultadoCambio {
     filas: ProyectoListado[];
 }
 
+// Información del listado y su procedencia
+export interface ResultadoListado {
+    proyectos: ProyectoListado[];
+    desdeCache: boolean;
+    fechaCache: string | null;
+}
+
 // Cargar listado de proyectos
 export async function cargarProyectosRest():
-    Promise<ProyectoListado[]> {
+    Promise<ResultadoListado> {
 
     const respuesta = await peticionRest(
         `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`
@@ -32,7 +39,23 @@ export async function cargarProyectosRest():
         );
     }
 
-    return await respuesta.json();
+    const proyectos: ProyectoListado[] =
+        await respuesta.json();
+
+    // Identificar si los datos provienen de la caché
+    const desdeCache =
+        respuesta.headers.get('X-Desde-Cache') === 'true';
+
+    // Recuperar la fecha original de almacenamiento
+    const fechaCache = desdeCache
+        ? respuesta.headers.get('X-Fecha-Cache')
+        : null;
+
+    return {
+        proyectos,
+        desdeCache,
+        fechaCache
+    };
 }
 
 // Cargar detalle de un proyecto

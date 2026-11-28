@@ -40,6 +40,10 @@ let error = $state('');
 let aviso = $state('');
 let filtro = $state<Filtro>(leerFiltro());
 
+// Estados de la caché
+let desdeCache = $state(false);
+let fechaCache = $state<string | null>(null);
+
 // Estado derivado
 let proyectosFiltrados = $derived(
     filtro === 'todos'
@@ -54,6 +58,15 @@ function cambiarFiltro(valor: Filtro) {
     localStorage.setItem(CLAVE_FILTRO, valor);
 }
 
+// Obtener proyectos y datos de la caché
+async function obtenerProyectos() {
+    const resultado = await cargarProyectosRest();
+
+    proyectos = resultado.proyectos;
+    desdeCache = resultado.desdeCache;
+    fechaCache = resultado.fechaCache;
+}
+
 // Cargar proyectos
 async function cargarProyectos() {
     cargando = true;
@@ -63,7 +76,7 @@ async function cargarProyectos() {
 
         try {
 
-            proyectos = await cargarProyectosRest();
+            await obtenerProyectos();
 
         } catch (e) {
 
@@ -75,7 +88,7 @@ async function cargarProyectos() {
                 'Su sesión venció. Inicie sesión otra vez.';
 
             // Reintentar una sola vez
-            proyectos = await cargarProyectosRest();
+            await obtenerProyectos();
         }
 
     } catch (e) {
@@ -83,6 +96,9 @@ async function cargarProyectos() {
         console.error('Error al cargar proyectos:', e);
 
         error = 'No se pudieron cargar los proyectos.';
+
+        desdeCache = false;
+        fechaCache = null;
 
     } finally {
         cargando = false;
@@ -94,6 +110,14 @@ async function cambiarEstado(
     id: number,
     nuevo: EstadoProyecto
 ) {
+    if (!navigator.onLine) {
+
+        aviso =
+            'No se puede cambiar el estado sin conexión a internet.';
+
+        return;
+    }
+
     const proyecto = proyectos.find((p) => p.id === id);
 
     if (!proyecto) return;
@@ -162,6 +186,9 @@ async function cambiarEstado(
 
     aviso =
         `El proyecto "${proyecto.titulo}" pasó a «${nombreEstado(nuevo)}».`;
+
+    // Actualizar la copia después del cambio
+    await cargarProyectos();
 }
 
 // Estado compartido
@@ -193,6 +220,14 @@ export const estadoProyectos = {
 
     get filtro() {
         return filtro;
+    },
+
+    get desdeCache() {
+        return desdeCache;
+    },
+
+    get fechaCache() {
+        return fechaCache;
     },
 
     cargarProyectos,
