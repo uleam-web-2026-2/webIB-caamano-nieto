@@ -9,6 +9,8 @@
         SesionVencida
     } from './lib/http';
 
+    import { validarProyecto } from './lib/validaciones';
+
     import { sesion } from './stores/sesion.svelte';
 
     import type {
@@ -46,30 +48,12 @@
 
     // Validaciones del formulario
     function validar(): boolean {
-        errores = {
-            titulo: '',
-            tipoArte: '',
-            descripcion: ''
-        };
 
-        if (titulo.trim().length < 3) {
-            errores.titulo =
-                'El título debe tener al menos 3 caracteres.';
-
-        } else if (titulo.trim().length > 100) {
-            errores.titulo =
-                'El título no puede superar los 100 caracteres.';
-        }
-
-        if (tipoArte.trim() === '') {
-            errores.tipoArte =
-                'Debes ingresar un tipo de arte.';
-        }
-
-        if (descripcion.length > 500) {
-            errores.descripcion =
-                'La descripción no puede superar los 500 caracteres.';
-        }
+        errores = validarProyecto(
+            titulo,
+            tipoArte,
+            descripcion
+        );
 
         return (
             errores.titulo === '' &&
@@ -172,6 +156,7 @@
             let respuesta: Response;
 
             try {
+
                 respuesta = await peticionRest(url);
 
             } catch (error) {
@@ -288,6 +273,7 @@
 
             // Actualizar listado
             try {
+
                 await alRegistrar();
 
             } catch (error) {
