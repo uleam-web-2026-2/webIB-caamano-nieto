@@ -1,3 +1,4 @@
+
 <script lang="ts">
     let {
         usuario,
@@ -12,8 +13,10 @@
     <p>Virtual Art</p>
 
     <nav aria-label="Navegación principal">
-        <a href="#proyectos">Proyectos</a>
-        <a href="#formulario">Crear proyecto</a>
+
+        <a href="#/">Proyectos</a>
+
+        <a href="#/crear">Crear proyecto</a>
 
         <button
             type="button"
@@ -22,5 +25,6 @@
         >
             {usuario ? `Mi cuenta (${usuario})` : 'Iniciar sesión'}
         </button>
+
     </nav>
 </header>

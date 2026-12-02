@@ -1,3 +1,4 @@
+
 <script lang="ts">
     import { onMount } from 'svelte';
 
@@ -15,18 +16,38 @@
         estadoProyectos
     } from './stores/proyectos.svelte';
 
-    // Estados locales de la interfaz
-    let proyectoSeleccionado = $state<number | null>(null);
+    // Estado de la ruta actual
+    let ruta = $state(location.hash || '#/');
+
+    // Separar las partes de la ruta
+    const partes = $derived(ruta.split('/'));
+
+    // Obtener el identificador del proyecto
+    const proyectoSeleccionado = $derived(
+        partes[1] === 'proyectos' &&
+        partes.length === 3 &&
+        /^\d+$/.test(partes[2]) &&
+        Number.isSafeInteger(Number(partes[2])) &&
+        Number(partes[2]) > 0
+            ? Number(partes[2])
+            : null
+    );
+
     let mostrarLogin = $state(false);
+
+    // Actualizar la ruta
+    function actualizarRuta() {
+        ruta = location.hash || '#/';
+    }
 
     // Abrir detalle
     function abrirDetalle(id: number) {
-        proyectoSeleccionado = id;
+        location.hash = `#/proyectos/${id}`;
     }
 
     // Cerrar detalle
     function cerrarDetalle() {
-        proyectoSeleccionado = null;
+        location.hash = '#/';
     }
 
     // Abrir login
@@ -92,14 +113,14 @@
     });
 </script>
 
+<svelte:window onhashchange={actualizarRuta} />
+
 <Encabezado
     usuario={sesion.usuario}
     abrirLogin={abrirLogin}
 />
 
 <main>
-
-    <h1 id="proyectos">Mis proyectos artísticos</h1>
 
     {#if proyectoSeleccionado !== null}
 
@@ -112,75 +133,95 @@
 
         {/key}
 
-    {/if}
+    {:else if ruta === '#/crear'}
 
-    {#if estadoProyectos.aviso}
+        <section id="formulario">
 
-        <p id="aviso-listado" role="status">
-            {estadoProyectos.aviso}
-        </p>
+            <Formulario
+                alRegistrar={estadoProyectos.cargarProyectos}
+            />
 
-    {/if}
+        </section>
 
-    {#if estadoProyectos.cargando}
+    {:else if ruta === '#/'}
 
-        <p role="status">
-            Cargando proyectos artísticos...
-        </p>
+        <h1 id="proyectos">
+            Mis proyectos artísticos
+        </h1>
 
-    {:else if estadoProyectos.error}
+        {#if estadoProyectos.aviso}
 
-        <p role="alert">
-            {estadoProyectos.error}
-        </p>
-
-        <button
-            type="button"
-            onclick={estadoProyectos.cargarProyectos}
-        >
-            Reintentar
-        </button>
-
-    {:else}
-
-        {#if estadoProyectos.desdeCache}
-
-            <div class="aviso-cache" role="status">
-
-                <strong>
-                    Mostrando una copia de los proyectos.
-                </strong>
-
-                <p>
-                    Datos guardados el
-                    {formatearFecha(estadoProyectos.fechaCache)}.
-                </p>
-
-            </div>
+            <p id="aviso-listado" role="status">
+                {estadoProyectos.aviso}
+            </p>
 
         {/if}
 
-        <FiltroEstado
-            filtro={estadoProyectos.filtro}
-            alCambiar={estadoProyectos.cambiarFiltro}
-        />
+        {#if estadoProyectos.cargando}
 
-        <ListadoProyectos
-            proyectos={estadoProyectos.proyectosFiltrados}
-            totalProyectos={estadoProyectos.totalProyectos}
-            alVer={abrirDetalle}
-            alCambiarEstado={estadoProyectos.cambiarEstado}
-        />
+            <p role="status">
+                Cargando proyectos artísticos...
+            </p>
+
+        {:else if estadoProyectos.error}
+
+            <p role="alert">
+                {estadoProyectos.error}
+            </p>
+
+            <button
+                type="button"
+                onclick={estadoProyectos.cargarProyectos}
+            >
+                Reintentar
+            </button>
+
+        {:else}
+
+            {#if estadoProyectos.desdeCache}
+
+                <div class="aviso-cache" role="status">
+
+                    <strong>
+                        Mostrando una copia de los proyectos.
+                    </strong>
+
+                    <p>
+                        Datos guardados el
+                        {formatearFecha(estadoProyectos.fechaCache)}.
+                    </p>
+
+                </div>
+
+            {/if}
+
+            <FiltroEstado
+                filtro={estadoProyectos.filtro}
+                alCambiar={estadoProyectos.cambiarFiltro}
+            />
+
+            <ListadoProyectos
+                proyectos={estadoProyectos.proyectosFiltrados}
+                totalProyectos={estadoProyectos.totalProyectos}
+                alVer={abrirDetalle}
+                alCambiarEstado={estadoProyectos.cambiarEstado}
+            />
+
+        {/if}
+
+    {:else}
+
+        <h1>Página no encontrada</h1>
+
+        <p role="alert">
+            La dirección ingresada no es válida.
+        </p>
+
+        <a href="#/">
+            Volver al listado de proyectos
+        </a>
 
     {/if}
-
-    <section id="formulario">
-
-        <Formulario
-            alRegistrar={estadoProyectos.cargarProyectos}
-        />
-
-    </section>
 
 </main>
 
