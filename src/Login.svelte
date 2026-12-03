@@ -1,3 +1,4 @@
+
 <script lang="ts">
     import { onMount } from 'svelte';
 
@@ -39,6 +40,7 @@
         mensaje = '';
 
         try {
+            // Autenticar al usuario
             const respuesta = await fetch(
                 `${URL_BASE}/auth/v1/token?grant_type=password`,
                 {
@@ -57,15 +59,46 @@
             );
 
             if (!respuesta.ok) {
-                mensaje = 'Correo o contraseña incorrectos.';
+                mensaje = 'Correo o contraseña incorrectos, o cuenta sin confirmar.';
                 return;
             }
 
             const datos = await respuesta.json();
 
+            // Consultar el perfil del usuario
+            const respuestaPerfil = await fetch(
+                `${URL_BASE}/rest/v1/perfiles?select=nombre_usuario&id=eq.${encodeURIComponent(datos.user.id)}`,
+                {
+                    method: 'GET',
+
+                    headers: {
+                        apikey: CLAVE_PUBLICA,
+                        Authorization: `Bearer ${datos.access_token}`
+                    }
+                }
+            );
+
+            if (!respuestaPerfil.ok) {
+                mensaje = 'No se pudo consultar el perfil del usuario.';
+                return;
+            }
+
+            const perfiles = await respuestaPerfil.json();
+
+            if (
+                perfiles.length === 0 ||
+                typeof perfiles[0].nombre_usuario !== 'string'
+            ) {
+                mensaje = 'No se encontró el perfil del usuario.';
+                return;
+            }
+
+            // Guardar los datos de la sesión
             sesion.iniciar({
                 token: datos.access_token,
-                correo: datos.user.email
+                correo: datos.user.email,
+                usuarioId: datos.user.id,
+                nombreUsuario: perfiles[0].nombre_usuario
             });
 
             correo = '';
@@ -124,10 +157,16 @@
 
     {#if sesion.autenticado}
 
-        <p>Sesión iniciada como:</p>
+        <p>Nombre de usuario:</p>
 
         <p>
             <strong>{sesion.usuario}</strong>
+        </p>
+
+        <p>Correo electrónico:</p>
+
+        <p>
+            {sesion.correo}
         </p>
 
         <button

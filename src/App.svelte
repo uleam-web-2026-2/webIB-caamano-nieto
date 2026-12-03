@@ -9,6 +9,7 @@
     import Formulario from './Formulario.svelte';
     import DetalleProyecto from './DetalleProyecto.svelte';
     import Login from './Login.svelte';
+    import Registro from './Registro.svelte';
 
     import { sesion } from './stores/sesion.svelte';
 
@@ -34,6 +35,8 @@
     );
 
     let mostrarLogin = $state(false);
+    let mostrarRegistro = $state(false);
+    let avisoConfirmacion = $state('');
 
     // Actualizar la ruta
     function actualizarRuta() {
@@ -52,12 +55,63 @@
 
     // Abrir login
     function abrirLogin() {
+        mostrarRegistro = false;
         mostrarLogin = true;
     }
 
     // Cerrar login
     function cerrarLogin() {
         mostrarLogin = false;
+    }
+
+    // Abrir registro
+    function abrirRegistro() {
+        mostrarLogin = false;
+        mostrarRegistro = true;
+    }
+
+    // Cerrar registro
+    function cerrarRegistro() {
+        mostrarRegistro = false;
+    }
+
+    // Procesar la redirección de Supabase
+    function comprobarConfirmacion() {
+
+        const parametros = new URLSearchParams(
+            location.hash.slice(1)
+        );
+
+        const error =
+            parametros.has('error') ||
+            parametros.has('error_code');
+
+        const confirmado =
+            parametros.has('access_token') &&
+            parametros.get('type') === 'signup';
+
+        if (error || confirmado) {
+
+            // Limpiar los parámetros de autenticación
+            history.replaceState(null, '', '#/');
+
+            actualizarRuta();
+
+            if (error) {
+
+                avisoConfirmacion =
+                    'No se pudo confirmar la cuenta. Revise el enlace recibido.';
+
+            } else {
+
+                sesion.cerrar();
+
+                avisoConfirmacion =
+                    'Correo confirmado. Ya puedes iniciar sesión.';
+
+                abrirLogin();
+            }
+        }
     }
 
     // Formatear fecha de la copia
@@ -85,8 +139,14 @@
     }
 
     onMount(() => {
+
+        // Comprobar confirmación del correo
+        comprobarConfirmacion();
+
+        // Recuperar sesión guardada
         sesion.sincronizar();
 
+        // Cargar proyectos
         estadoProyectos.cargarProyectos();
 
         window.addEventListener(
@@ -118,9 +178,28 @@
 <Encabezado
     usuario={sesion.usuario}
     abrirLogin={abrirLogin}
+    abrirRegistro={abrirRegistro}
 />
 
 <main>
+
+    {#if avisoConfirmacion}
+
+        <div class="aviso-confirmacion" role="status">
+
+            <p>{avisoConfirmacion}</p>
+
+            <button
+                type="button"
+                onclick={() => avisoConfirmacion = ''}
+                aria-label="Cerrar aviso"
+            >
+                ×
+            </button>
+
+        </div>
+
+    {/if}
 
     {#if proyectoSeleccionado !== null}
 
@@ -135,18 +214,44 @@
 
     {:else if ruta === '#/crear'}
 
-        <section id="formulario">
+        {#if sesion.autenticado}
 
-            <Formulario
-                alRegistrar={estadoProyectos.cargarProyectos}
-            />
+            <section id="formulario">
 
-        </section>
+                <Formulario
+                    alRegistrar={estadoProyectos.cargarProyectos}
+                />
+
+            </section>
+
+        {:else}
+
+            <h1>Crear proyecto artístico</h1>
+
+            <p>
+                Debes iniciar sesión para crear un proyecto.
+            </p>
+
+            <button
+                type="button"
+                onclick={abrirLogin}
+            >
+                Iniciar sesión
+            </button>
+
+            <button
+                type="button"
+                onclick={abrirRegistro}
+            >
+                Registrarse
+            </button>
+
+        {/if}
 
     {:else if ruta === '#/'}
 
         <h1 id="proyectos">
-            Mis proyectos artísticos
+            Proyectos artísticos de la comunidad
         </h1>
 
         {#if estadoProyectos.aviso}
@@ -235,6 +340,13 @@
 
     <Login cerrar={cerrarLogin} />
 
+{:else if mostrarRegistro}
+
+    <Registro
+        cerrar={cerrarRegistro}
+        abrirLogin={abrirLogin}
+    />
+
 {/if}
 
 <style>
@@ -256,5 +368,33 @@
     .aviso-cache p {
         margin: 0;
         font-size: 0.9rem;
+    }
+
+    .aviso-confirmacion {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background-color: #ddf5ed;
+        border: 1px solid #168f84;
+        border-left: 5px solid #168f84;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin: 16px 0;
+        color: #174f50;
+    }
+
+    .aviso-confirmacion p {
+        margin: 0;
+    }
+
+    .aviso-confirmacion button {
+        background: transparent;
+        color: #174f50;
+        border: none;
+        font-size: 1.4rem;
+        cursor: pointer;
+        margin: 0;
+        padding: 0 5px;
     }
 </style>

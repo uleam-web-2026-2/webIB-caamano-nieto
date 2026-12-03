@@ -1,3 +1,4 @@
+
 import {
     leerSesion,
     guardarSesion,
@@ -16,6 +17,14 @@ let autenticado = $derived(sesionActual !== null);
 export const sesion = {
 
     get usuario(): string | null {
+        return sesionActual?.nombreUsuario ?? null;
+    },
+
+    get usuarioId(): string | null {
+        return sesionActual?.usuarioId ?? null;
+    },
+
+    get correo(): string | null {
         return sesionActual?.correo ?? null;
     },
 
