@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>Módulo de pago · prueba</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0 auto;
+        max-width: 50rem; padding: 1rem; color: #1f2937; }
+      label, input { display: block; } input { margin-bottom: .5rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Módulo de pago · página de prueba</h1>
+      <p>El componente <code>&lt;modulo-pago&gt;</code> solo, sin la
+        aplicación principal. Abajo se ven los eventos que emite.</p>
+      <modulo-pago monto="12.50" pedido="proyecto-3"
+        cupon="BIENVENIDA10"></modulo-pago>
+      <h2>Eventos recibidos</h2>
+      <ol id="eventos" aria-live="polite"></ol>
+    </main>
+    <script type="module" src="/src/demo.ts"></script>
+  </body>
+</html>
