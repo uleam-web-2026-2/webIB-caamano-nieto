@@ -1,4 +1,3 @@
-
 <script lang="ts">
     import { onMount } from 'svelte';
 
@@ -11,11 +10,9 @@
     import Login from './Login.svelte';
     import Registro from './Registro.svelte';
 
+    import { recibirCupon } from './lib/cupon';
     import { sesion } from './stores/sesion.svelte';
-
-    import {
-        estadoProyectos
-    } from './stores/proyectos.svelte';
+    import { estadoProyectos } from './stores/proyectos.svelte';
 
     // Estado de la ruta actual
     let ruta = $state(location.hash || '#/');
@@ -37,6 +34,7 @@
     let mostrarLogin = $state(false);
     let mostrarRegistro = $state(false);
     let avisoConfirmacion = $state('');
+    let cupon = $state(recibirCupon());
 
     // Actualizar la ruta
     function actualizarRuta() {
@@ -140,6 +138,9 @@
 
     onMount(() => {
 
+        // Leer cupón si viene en la URL
+        cupon = recibirCupon();
+
         // Comprobar confirmación del correo
         comprobarConfirmacion();
 
@@ -198,6 +199,15 @@
             </button>
 
         </div>
+
+    {/if}
+
+    {#if cupon}
+
+        <p class="cupon" data-cupon={cupon.codigo}>
+            Llegó por nuestra publicación: tiene el cupón
+            <strong>{cupon.codigo}</strong>, 10% menos en su primer pago.
+        </p>
 
     {/if}
 
@@ -350,6 +360,16 @@
 {/if}
 
 <style>
+    .cupon {
+        background-color: #ddf5ed;
+        border: 1px solid #168f84;
+        border-left: 5px solid #168f84;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin: 0 0 16px;
+        color: #174f50;
+    }
+
     .aviso-cache {
         background-color: #fff4dc;
         border: 1px solid #d6a54c;

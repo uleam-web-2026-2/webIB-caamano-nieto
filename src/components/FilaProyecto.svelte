@@ -1,6 +1,6 @@
 <script lang="ts">
     import {
-        ESTADOS,
+        MANUALES,
         nombreEstado,
         puedeCambiar
     } from '../lib/estado';
@@ -46,7 +46,7 @@
             Ver
         </button>
 
-        {#each ESTADOS as nuevo}
+        {#each MANUALES as nuevo}
 
             {#if puedeCambiar(proyecto.estado, nuevo)}
 

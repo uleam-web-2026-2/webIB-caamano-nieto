@@ -1,4 +1,3 @@
-
 <script lang="ts">
     import { onMount } from 'svelte';
 
@@ -8,7 +7,12 @@
 
     import { SesionVencida } from './lib/http';
 
-    import { nombreEstado } from './lib/estado';
+    import {
+        nombreEstado,
+        puedePagar
+    } from './lib/estado';
+
+    import Pago from './components/Pago.svelte';
 
     import type { ProyectoDetalle } from './tipos';
 
@@ -111,6 +115,11 @@
         </p>
 
         <p>
+            <strong>Costo del proyecto:</strong>
+            {proyecto.costo > 0 ? `$${proyecto.costo.toFixed(2)}` : 'Sin costo'}
+        </p>
+
+        <p>
             <strong>Descripción:</strong>
             {proyecto.descripcion ?? 'Sin descripción'}
         </p>
@@ -135,6 +144,13 @@
                 Este proyecto no tiene una dinámica asociada.
             </p>
 
+        {/if}
+
+        {#if puedePagar(proyecto.estado, proyecto.costo)}
+            <Pago
+                proyecto={proyecto}
+                alPagar={cargarDetalle}
+            />
         {/if}
 
     {/if}

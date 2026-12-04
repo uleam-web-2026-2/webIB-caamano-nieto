@@ -3,7 +3,7 @@
 // Tipos de datos compartidos
 
 export type EstadoProyecto =
-    'borrador' | 'publicado' | 'finalizado';
+    'borrador' | 'publicado' | 'finalizado' | 'pagado';
 
 export type Filtro = EstadoProyecto | 'todos';
 
@@ -20,6 +20,7 @@ export interface Proyecto {
     tipo_arte: string;
     descripcion: string | null;
     estado: EstadoProyecto;
+    costo: number;
     dinamica_id: number | null;
     creado_en: string;
 }

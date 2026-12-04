@@ -105,3 +105,17 @@ on proyectos for update
 to authenticated
 using (true)
 with check (true);
+
+
+ALTER TABLE public.proyectos
+ADD COLUMN IF NOT EXISTS costo numeric(8, 2) NOT NULL DEFAULT 0 CHECK (costo >= 0);
+
+ALTER TABLE public.proyectos DROP CONSTRAINT IF EXISTS proyectos_estado_check;
+
+ALTER TABLE public.proyectos ADD CONSTRAINT proyectos_estado_check
+CHECK (estado IN ('borrador', 'publicado', 'finalizado', 'pagado'));
+
+-- Darle costo a un proyecto finalizado (o cambiar uno existente) para probar el pago:
+UPDATE public.proyectos
+SET estado = 'finalizado', costo = 25.00
+WHERE id = (SELECT id FROM public.proyectos ORDER BY id ASC LIMIT 1);
