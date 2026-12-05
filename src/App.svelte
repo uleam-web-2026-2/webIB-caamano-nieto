@@ -418,3 +418,6 @@
         padding: 0 5px;
     }
 </style>
+<footer style="margin-top: 40px; padding: 16px 0; border-top: 1px solid #e2e8f0; text-align: center; font-size: 0.9rem;">
+    <a href="./privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a>
+</footer>

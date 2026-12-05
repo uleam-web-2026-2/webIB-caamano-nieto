@@ -1,4 +1,3 @@
-
 <script lang="ts">
     import { onMount } from 'svelte';
 
@@ -12,6 +11,8 @@
     import { validarProyecto } from './lib/validaciones';
 
     import { sesion } from './stores/sesion.svelte';
+
+    import Asistente from './components/Asistente.svelte';
 
     import type {
         DinamicaResumen,
@@ -394,6 +395,15 @@
     {/if}
 
     <label for="descripcion">Descripción</label>
+
+    <Asistente
+        {titulo}
+        {tipoArte}
+        alAplicar={(texto) => {
+            descripcion = texto;
+            guardarBorrador();
+        }}
+    />
 
     <textarea
         id="descripcion"
