@@ -1,6 +1,6 @@
-
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { registrarEvento } from './lib/analitica';
 
     import { URL_BASE } from './lib/rest';
 
@@ -20,6 +20,7 @@
     } from './lib/colaProyectos';
 
     import { validarProyecto } from './lib/validaciones';
+    import { validarImagen } from './lib/imagenes';
 
     import { sesion } from './stores/sesion.svelte';
 
@@ -48,6 +49,10 @@
     let descripcion = $state('');
     let dinamicaId = $state('');
 
+    let imagen = $state<File | null>(null);
+    let vistaPrevia = $state('');
+    let errorImagen = $state('');
+
     let enviando = $state(false);
     let mensaje = $state('');
     let esError = $state(false);
@@ -61,7 +66,7 @@
         descripcion: ''
     });
 
-    // Validaciones del formulario
+    // Validar formulario
     function validar(): boolean {
 
         errores = validarProyecto(
@@ -73,8 +78,49 @@
         return (
             errores.titulo === '' &&
             errores.tipoArte === '' &&
-            errores.descripcion === ''
+            errores.descripcion === '' &&
+            errorImagen === ''
         );
+    }
+
+    // Seleccionar imagen
+    function seleccionarImagen(evento: Event) {
+
+        const input = evento.currentTarget as HTMLInputElement;
+
+        const archivo = input.files?.[0];
+
+        if (!archivo) return;
+
+        quitarImagen();
+
+        errorImagen = validarImagen(archivo);
+
+        if (errorImagen) {
+
+            input.value = '';
+
+            return;
+        }
+
+        imagen = archivo;
+
+        vistaPrevia = URL.createObjectURL(archivo);
+
+        input.value = '';
+    }
+
+    // Quitar imagen seleccionada
+    function quitarImagen() {
+
+        if (vistaPrevia) {
+
+            URL.revokeObjectURL(vistaPrevia);
+        }
+
+        imagen = null;
+        vistaPrevia = '';
+        errorImagen = '';
     }
 
     // Recuperar borrador
@@ -114,7 +160,7 @@
         }
     }
 
-    // Guardar borrador automáticamente
+    // Guardar borrador
     function guardarBorrador() {
 
         const vacio =
@@ -147,7 +193,7 @@
         hayBorrador = true;
     }
 
-    // Limpiar formulario y borrador
+    // Limpiar formulario
     function limpiarBorrador() {
 
         sessionStorage.removeItem(CLAVE_BORRADOR);
@@ -156,6 +202,8 @@
         tipoArte = '';
         descripcion = '';
         dinamicaId = '';
+
+        quitarImagen();
 
         hayBorrador = false;
         mensaje = '';
@@ -168,7 +216,7 @@
         };
     }
 
-    // Cargar dinámicas desde Supabase
+    // Cargar dinámicas
     async function cargarDinamicas() {
 
         cargandoDinamicas = true;
@@ -234,17 +282,14 @@
         mensaje = '';
         esError = false;
 
-        // Validar antes de guardar
         if (!validar()) {
 
             esError = true;
-
             mensaje = 'Corrige los campos indicados.';
 
             return;
         }
 
-        // Comprobar autenticación
         const usuarioId = sesion.usuarioId;
 
         if (!sesion.autenticado || !usuarioId) {
@@ -261,10 +306,8 @@
 
         try {
 
-            // Conservar los datos del formulario
             guardarBorrador();
 
-            // Crear una operación única
             const proyecto: ProyectoPendiente = {
 
                 operacion_id: crypto.randomUUID(),
@@ -281,16 +324,16 @@
 
                 dinamica_id: dinamicaId
                     ? Number(dinamicaId)
-                    : null
+                    : null,
+
+                imagen
             };
 
-            // Guardar primero en IndexedDB
+            // Guardar datos e imagen en IndexedDB
             await guardarPendiente(proyecto);
 
-            // Limpiar formulario
             limpiarBorrador();
 
-            // Comprobar conexión
             if (!navigator.onLine) {
 
                 mensaje =
@@ -299,12 +342,10 @@
                 return;
             }
 
-            // Intentar sincronizar con Supabase
             mensaje = 'Sincronizando proyecto...';
 
             await sincronizarPendientes();
 
-            // Comprobar si continúa pendiente
             const pendientes =
                 await obtenerPendientes(usuarioId);
 
@@ -323,7 +364,6 @@
             mensaje =
                 'Proyecto registrado correctamente.';
 
-            // Actualizar listado
             try {
 
                 await alRegistrar();
@@ -357,12 +397,13 @@
         }
     }
 
-    // Detectar cambios de conexión
+    // Detectar conexión
     function actualizarConexion() {
 
         conectado = navigator.onLine;
 
         if (conectado) {
+
             cargarDinamicas();
         }
     }
@@ -394,6 +435,11 @@
                 'offline',
                 actualizarConexion
             );
+
+            if (vistaPrevia) {
+
+                URL.revokeObjectURL(vistaPrevia);
+            }
         };
     });
 </script>
@@ -407,7 +453,7 @@
         <strong>Sin conexión a internet.</strong>
 
         <p>
-            Puedes registrar tu proyecto.
+            Puedes registrar tu proyecto con su imagen.
             Se guardará en este dispositivo hasta recuperar
             la conexión.
         </p>
@@ -549,6 +595,7 @@
                 titulo = propuesta.titulo;
 
                 descripcion = propuesta.descripcion;
+                registrarEvento('ai_suggestion', { accion: 'aceptada' });
 
                 guardarBorrador();
             }}
@@ -560,7 +607,7 @@
 
             El asistente de inteligencia artificial
             necesita conexión a internet.
-            Puedes redactar la descripción manualmente.
+            Puedes completar el formulario manualmente.
 
         </p>
 
@@ -579,18 +626,69 @@
     ></textarea>
 
     <small id="contador-descripcion">
-
         {descripcion.length}/500 caracteres
-
     </small>
 
     {#if errores.descripcion}
 
         <p id="error-descripcion" class="error-campo">
-
             {errores.descripcion}
-
         </p>
+
+    {/if}
+
+    <label for="imagen">
+        Imagen inicial del proyecto (opcional)
+    </label>
+
+    <input
+        id="imagen"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onchange={seleccionarImagen}
+        aria-describedby="ayuda-imagen"
+        aria-invalid={Boolean(errorImagen)}
+        disabled={enviando}
+    />
+
+    <small id="ayuda-imagen">
+        JPG, PNG o WEBP. Máximo 5 MB.
+        La imagen será pública.
+    </small>
+
+    {#if errorImagen}
+
+        <p class="error-campo" role="alert">
+            {errorImagen}
+        </p>
+
+        <button
+            type="button"
+            onclick={quitarImagen}
+        >
+            Continuar sin imagen
+        </button>
+
+    {/if}
+
+    {#if vistaPrevia}
+
+        <div class="vista-previa">
+
+            <img
+                src={vistaPrevia}
+                alt="Vista previa de la obra artística"
+            />
+
+            <button
+                type="button"
+                onclick={quitarImagen}
+                disabled={enviando}
+            >
+                Quitar imagen
+            </button>
+
+        </div>
 
     {/if}
 
@@ -609,16 +707,14 @@
 
         </button>
 
-        {#if hayBorrador}
+        {#if hayBorrador || imagen}
 
             <button
                 type="button"
                 onclick={limpiarBorrador}
                 disabled={enviando}
             >
-
                 Descartar borrador
-
             </button>
 
         {/if}
@@ -630,9 +726,7 @@
 {#if mensaje}
 
     <p role={esError ? 'alert' : 'status'}>
-
         {mensaje}
-
     </p>
 
 {/if}
@@ -681,6 +775,23 @@
         align-items: center;
         margin-top: 12px;
         flex-wrap: wrap;
+    }
+
+    .vista-previa {
+        margin: 12px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .vista-previa img {
+        width: 100%;
+        max-width: 350px;
+        max-height: 300px;
+        object-fit: contain;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
     }
 
 </style>

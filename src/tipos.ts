@@ -1,4 +1,3 @@
-
 // Virtual Art
 // Hito 3 - Cliente Web
 // Tipos de datos compartidos
@@ -7,6 +6,9 @@ export type EstadoProyecto =
     'borrador' | 'publicado' | 'finalizado' | 'pagado';
 
 export type Filtro = EstadoProyecto | 'todos';
+
+export type EtapaImagen =
+    'borrador' | 'publicado' | 'finalizado';
 
 export interface Dinamica {
     id: number;
@@ -25,6 +27,11 @@ export interface Proyecto {
     dinamica_id: number | null;
     creado_en: string;
     usuario_id: string;
+
+    imagen_url?: string | null;
+    imagen_borrador?: string | null;
+    imagen_publicado?: string | null;
+    imagen_finalizado?: string | null;
 }
 
 export interface VersionProyecto {
@@ -48,11 +55,13 @@ export type DinamicaResumen = Pick<
 
 export interface ProyectoListado
     extends Omit<Proyecto, 'creado_en'> {
+
     dinamicas: DinamicaResumen | null;
 }
 
 export interface ProyectoDetalle
     extends Omit<Proyecto, 'creado_en' | 'dinamica_id'> {
+
     dinamicas: Pick<
         Dinamica,
         'id' | 'nombre' | 'descripcion'

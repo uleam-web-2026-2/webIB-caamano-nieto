@@ -1,15 +1,62 @@
+
 <!doctype html>
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
     <link rel="manifest" href="/manifest.webmanifest" />
+
     <meta name="theme-color" content="#16655a" />
+
+    <meta name="description" content="Virtual Art es una comunidad artística donde puedes compartir proyectos, explorar obras y descubrir su evolución." />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Virtual Art" />
+    <meta property="og:title" content="Virtual Art - Comunidad artística" />
+    <meta property="og:description" content="Comparte tus proyectos artísticos, descubre nuevas obras y muestra tu evolución creativa." />
+    <meta property="og:url" content="https://virtual-art-caamano-nieto.onrender.com/" />
+    <meta property="og:image" content="https://virtual-art-caamano-nieto.onrender.com/icono-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="Logo de Virtual Art" />
+    <meta property="og:locale" content="es_EC" />
+
+    <!-- Redes sociales -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Virtual Art - Comunidad artística" />
+    <meta name="twitter:description" content="Comparte tus proyectos y descubre nuevas obras artísticas." />
+    <meta name="twitter:image" content="https://virtual-art-caamano-nieto.onrender.com/icono-512.png" />
+
     <title>Virtual Art</title>
+
+    <!-- Configuración de Google Analytics -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+
+      window.gtag = function () {
+        window.dataLayer.push(arguments);
+      };
+
+      window.gtag('consent', 'default', {
+        analytics_storage: 'denied',
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied'
+      });
+    </script>
+
   </head>
+
   <body>
+
     <div id="app"></div>
+
     <script type="module" src="/src/main.ts"></script>
+
   </body>
 </html>

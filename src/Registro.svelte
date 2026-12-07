@@ -1,6 +1,6 @@
-
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { registrarEvento } from './lib/analitica';
 
     import {
         URL_BASE,
@@ -117,6 +117,8 @@
             }
 
             registroExitoso = true;
+
+            registrarEvento('sign_up', { method: 'email' });
 
             if (datos.access_token) {
 

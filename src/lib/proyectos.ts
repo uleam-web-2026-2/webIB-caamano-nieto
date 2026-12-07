@@ -1,4 +1,3 @@
-
 import { URL_BASE } from './rest';
 
 import {
@@ -6,20 +5,26 @@ import {
     SesionVencida
 } from './http';
 
+import { subirImagen } from './imagenes';
+import { sesion } from '../stores/sesion.svelte';
+
 import type {
     EstadoProyecto,
     ProyectoListado,
-    ProyectoDetalle
+    ProyectoDetalle,
+    EtapaImagen
 } from '../tipos';
 
 export { SesionVencida };
+
+const CAMPOS_IMAGEN =
+    'imagen_url,imagen_borrador,imagen_publicado,imagen_finalizado';
 
 export interface ResultadoCambio {
     codigo: number;
     filas: ProyectoListado[];
 }
 
-// Información del listado y su procedencia
 export interface ResultadoListado {
     proyectos: ProyectoListado[];
     desdeCache: boolean;
@@ -31,10 +36,11 @@ export async function cargarProyectosRest():
     Promise<ResultadoListado> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`
+        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamica_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`
     );
 
     if (!respuesta.ok) {
+
         throw new Error(
             'Supabase respondió ' + respuesta.status
         );
@@ -43,11 +49,9 @@ export async function cargarProyectosRest():
     const proyectos: ProyectoListado[] =
         await respuesta.json();
 
-    // Identificar si los datos provienen de la caché
     const desdeCache =
         respuesta.headers.get('X-Desde-Cache') === 'true';
 
-    // Recuperar la fecha original de almacenamiento
     const fechaCache = desdeCache
         ? respuesta.headers.get('X-Fecha-Cache')
         : null;
@@ -65,10 +69,11 @@ export async function cargarDetalleProyecto(
 ): Promise<ProyectoDetalle> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre,descripcion)&id=eq.${id}`
+        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre,descripcion)&id=eq.${id}`
     );
 
     if (!respuesta.ok) {
+
         throw new Error(
             'Supabase respondió ' + respuesta.status
         );
@@ -78,6 +83,7 @@ export async function cargarDetalleProyecto(
         await respuesta.json();
 
     if (filas.length === 0) {
+
         throw new Error('Proyecto no encontrado');
     }
 
@@ -92,7 +98,7 @@ export async function cambiarEstadoProyecto(
 ): Promise<ResultadoCambio> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&estado=eq.${estadoActual}&select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)`,
+        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&estado=eq.${estadoActual}&select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamica_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre)`,
         {
             method: 'PATCH',
 
@@ -115,4 +121,86 @@ export async function cambiarEstadoProyecto(
         codigo: respuesta.status,
         filas
     };
+}
+
+// Actualizar imagen de la etapa actual
+export async function actualizarImagenProyecto(
+    proyecto: ProyectoDetalle,
+    imagen: File
+): Promise<void> {
+
+    const usuarioId = sesion.usuarioId;
+
+    if (
+        !sesion.autenticado ||
+        !usuarioId ||
+        proyecto.usuario_id !== usuarioId
+    ) {
+
+        throw new Error(
+            'Solo el propietario puede actualizar la imagen.'
+        );
+    }
+
+    if (!navigator.onLine) {
+
+        throw new Error(
+            'Necesita conexión para actualizar la imagen.'
+        );
+    }
+
+    if (proyecto.estado === 'pagado') {
+
+        throw new Error(
+            'No se puede modificar la imagen de un proyecto pagado.'
+        );
+    }
+
+    const etapa: EtapaImagen = proyecto.estado;
+
+    const identificador =
+        `${proyecto.id}-${etapa}-${crypto.randomUUID()}`;
+
+    const imagenUrl = await subirImagen(
+        imagen,
+        usuarioId,
+        identificador
+    );
+
+    if (sesion.usuarioId !== usuarioId) {
+
+        throw new Error('La sesión ha cambiado.');
+    }
+
+    const respuesta = await peticionRest(
+        `${URL_BASE}/rest/v1/proyectos?id=eq.${proyecto.id}&usuario_id=eq.${usuarioId}&estado=eq.${etapa}`,
+        {
+            method: 'PATCH',
+
+            headers: {
+                Prefer: 'return=representation'
+            },
+
+            body: JSON.stringify({
+                [`imagen_${etapa}`]: imagenUrl,
+                imagen_url: imagenUrl
+            })
+        }
+    );
+
+    if (!respuesta.ok) {
+
+        throw new Error(
+            'No se pudo actualizar la imagen.'
+        );
+    }
+
+    const filas = await respuesta.json();
+
+    if (filas.length === 0) {
+
+        throw new Error(
+            'El proyecto cambió de estado o no tiene permisos.'
+        );
+    }
 }

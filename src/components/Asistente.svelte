@@ -1,5 +1,5 @@
-
 <script lang="ts">
+    import { registrarEvento } from '../lib/analitica';
     import {
         pedirSugerenciaProyecto,
         type SugerenciaProyecto
@@ -32,6 +32,7 @@
                 titulo,
                 tipoArte
             );
+            registrarEvento('ai_suggestion', { accion: 'generada' });
         } catch (e) {
             error = e instanceof Error
                 ? e.message

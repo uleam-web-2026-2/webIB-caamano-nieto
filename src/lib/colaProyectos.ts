@@ -1,7 +1,8 @@
-
 import { URL_BASE } from './rest';
 import { peticionRest } from './http';
 import { sesion } from '../stores/sesion.svelte';
+import { subirImagen } from './imagenes';
+import { registrarEvento } from './analitica';
 
 const BASE_DATOS = 'virtualart-offline';
 const ALMACEN = 'proyectos_pendientes';
@@ -14,6 +15,7 @@ export interface ProyectoPendiente {
     descripcion: string | null;
     estado: 'borrador';
     dinamica_id: number | null;
+    imagen?: File | null;
 }
 
 // Abrir la base de datos local
@@ -73,7 +75,7 @@ export async function guardarPendiente(
     });
 }
 
-// Obtener los proyectos pendientes del usuario
+// Obtener proyectos pendientes del usuario
 export async function obtenerPendientes(
     usuarioId: string
 ): Promise<ProyectoPendiente[]> {
@@ -112,7 +114,7 @@ export async function obtenerPendientes(
     });
 }
 
-// Eliminar una operación confirmada
+// Eliminar operación confirmada
 export async function eliminarPendiente(
     operacionId: string
 ): Promise<void> {
@@ -142,7 +144,6 @@ export async function eliminarPendiente(
     });
 }
 
-// Evitar sincronizaciones simultáneas
 let sincronizando = false;
 
 // Enviar proyectos pendientes a Supabase
@@ -165,11 +166,11 @@ export async function sincronizarPendientes(): Promise<number> {
 
     try {
 
-        const pendientes = await obtenerPendientes(usuarioId);
+        const pendientes =
+            await obtenerPendientes(usuarioId);
 
         for (const proyecto of pendientes) {
 
-            // Comprobar que sigue siendo el mismo usuario
             if (
                 !navigator.onLine ||
                 !sesion.autenticado ||
@@ -178,34 +179,113 @@ export async function sincronizarPendientes(): Promise<number> {
                 break;
             }
 
-            const respuesta = await peticionRest(
-                `${URL_BASE}/rest/v1/proyectos?on_conflict=operacion_id`,
-                {
-                    method: 'POST',
+            try {
 
-                    headers: {
-                        Prefer: 'resolution=ignore-duplicates,return=minimal'
-                    },
+                // Comprobar si la operación ya fue registrada
+                const consulta =
+                    `${URL_BASE}/rest/v1/proyectos?select=id&operacion_id=eq.${proyecto.operacion_id}&usuario_id=eq.${usuarioId}`;
 
-                    body: JSON.stringify(proyecto)
-                }
-            );
-
-            if (!respuesta.ok) {
-
-                console.warn(
-                    'Proyecto pendiente:',
-                    respuesta.status
+                const existente = await peticionRest(
+                    consulta,
+                    { cache: 'no-store' }
                 );
 
-                continue;
+                if (!existente.ok) {
+                    continue;
+                }
+
+                const filas = await existente.json();
+
+                if (filas.length > 0) {
+
+                    await eliminarPendiente(
+                        proyecto.operacion_id
+                    );
+
+                    registrados++;
+                    continue;
+                }
+
+                // Separar imagen del registro de PostgreSQL
+                const { imagen, ...datos } = proyecto;
+
+                let imagenUrl: string | null = null;
+
+                // Subir imagen si existe
+                if (imagen) {
+
+                    imagenUrl = await subirImagen(
+                        imagen,
+                        usuarioId,
+                        `${proyecto.operacion_id}-borrador`
+                    );
+                }
+
+                if (
+                    !navigator.onLine ||
+                    sesion.usuarioId !== usuarioId
+                ) {
+                    break;
+                }
+
+                const respuesta = await peticionRest(
+                    `${URL_BASE}/rest/v1/proyectos?on_conflict=operacion_id`,
+                    {
+                        method: 'POST',
+
+                        headers: {
+                            Prefer: 'resolution=ignore-duplicates,return=minimal'
+                        },
+
+                        body: JSON.stringify({
+                            ...datos,
+                            imagen_url: imagenUrl,
+                            imagen_borrador: imagenUrl
+                        })
+                    }
+                );
+
+                if (!respuesta.ok) {
+
+                    console.warn(
+                        'Proyecto pendiente:',
+                        respuesta.status
+                    );
+
+                    continue;
+                }
+
+                // Confirmar registro antes de eliminar la cola
+                const confirmacion = await peticionRest(
+                    consulta,
+                    { cache: 'no-store' }
+                );
+
+                if (!confirmacion.ok) {
+                    continue;
+                }
+
+                const confirmados =
+                    await confirmacion.json();
+
+                if (confirmados.length === 0) {
+                    continue;
+                }
+
+                await eliminarPendiente(
+                    proyecto.operacion_id
+                );
+
+                registrados++;
+                registrarEvento('create_project');
+
+            } catch (error) {
+
+                console.warn(
+                    'Operación pendiente:',
+                    error
+                );
             }
-
-            await eliminarPendiente(
-                proyecto.operacion_id
-            );
-
-            registrados++;
         }
 
     } catch (error) {

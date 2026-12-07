@@ -6,29 +6,73 @@ export interface Cupon {
 }
 
 export function recibirCupon(): Cupon | null {
-    const params = new URLSearchParams(window.location.search);
-    const ref = params.get('ref')?.trim();
 
-    if (ref) {
-        const nuevo: Cupon = {
-            codigo: 'BIENVENIDA10',
-            origen: ref
-        };
-        localStorage.setItem(CLAVE_CUPON, JSON.stringify(nuevo));
-        return nuevo;
+    // Eliminar el almacenamiento anterior
+    localStorage.removeItem(CLAVE_CUPON);
+
+    const url = new URL(window.location.href);
+
+    const ref = url.searchParams.get('ref')
+        ?.trim()
+        .toLowerCase();
+
+    const origenes = [
+        'instagram',
+        'facebook',
+        'tiktok'
+    ];
+
+    if (url.searchParams.has('ref')) {
+
+        // Eliminar referencia de la URL
+        url.searchParams.delete('ref');
+
+        window.history.replaceState(
+            window.history.state,
+            '',
+            url.pathname + url.search + url.hash
+        );
+
+        if (ref && origenes.includes(ref)) {
+
+            const nuevo: Cupon = {
+                codigo: 'BIENVENIDA10',
+                origen: ref
+            };
+
+            sessionStorage.setItem(
+                CLAVE_CUPON,
+                JSON.stringify(nuevo)
+            );
+
+            return nuevo;
+        }
     }
 
-    const guardado = localStorage.getItem(CLAVE_CUPON);
+    const guardado =
+        sessionStorage.getItem(CLAVE_CUPON);
+
     if (!guardado) return null;
 
     try {
+
         return JSON.parse(guardado) as Cupon;
+
     } catch {
-        localStorage.removeItem(CLAVE_CUPON);
+
+        sessionStorage.removeItem(CLAVE_CUPON);
+
         return null;
     }
 }
 
 export function gastarCupon(): void {
+
+    sessionStorage.removeItem(CLAVE_CUPON);
+
     localStorage.removeItem(CLAVE_CUPON);
+
+    window.dispatchEvent(
+        new Event('cupon-actualizado')
+    );
 }

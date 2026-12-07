@@ -1,6 +1,6 @@
-
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { registrarEvento } from '../lib/analitica';
 
     import { cargarModuloPago } from '../lib/moduloPago';
     import { cambiarEstadoProyecto } from '../lib/proyectos';
@@ -40,6 +40,7 @@
         try {
 
             await cargarModuloPago();
+            registrarEvento('begin_checkout', { simulado: true, accion: 'modulo_disponible' });
 
         } catch (e) {
 
@@ -112,6 +113,7 @@
                 return;
             }
 
+            registrarEvento('payment_completed', { simulado: true });
             gastarCupon();
             cupon = null;
 

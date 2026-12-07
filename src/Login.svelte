@@ -1,6 +1,6 @@
-
 <script lang="ts">
     import { onMount } from 'svelte';
+    import { registrarEvento } from './lib/analitica';
 
     import {
         URL_BASE,
@@ -105,6 +105,8 @@
             contrasena = '';
 
             mensaje = 'Sesión iniciada correctamente.';
+
+            registrarEvento('login', { method: 'email' });
 
         } catch (error) {
             console.error(error);

@@ -33,7 +33,34 @@
 </script>
 
 <tr>
-    <td>{proyecto.titulo}</td>
+
+    <td>
+
+        <div class="obra">
+
+            {#if proyecto.imagen_url}
+
+                <img
+                    src={proyecto.imagen_url}
+                    alt={`Obra ${proyecto.titulo}`}
+                    loading="lazy"
+                    width="80"
+                    height="80"
+                />
+
+            {:else}
+
+                <div class="sin-imagen">
+                    Sin imagen
+                </div>
+
+            {/if}
+
+            <span>{proyecto.titulo}</span>
+
+        </div>
+
+    </td>
 
     <td>{proyecto.tipo_arte}</td>
 
@@ -46,6 +73,7 @@
     </td>
 
     <td>
+
         <button
             type="button"
             onclick={() => alVer(proyecto.id)}
@@ -73,5 +101,39 @@
             {/each}
 
         {/if}
+
     </td>
+
 </tr>
+
+<style>
+
+    .obra {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .obra img {
+        width: 80px;
+        height: 80px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid #cbd5e1;
+    }
+
+    .sin-imagen {
+        width: 80px;
+        height: 80px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f1f5f9;
+        color: #475569;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        text-align: center;
+    }
+
+</style>

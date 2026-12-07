@@ -12,9 +12,39 @@
     import Login from './Login.svelte';
     import Registro from './Registro.svelte';
 
-    import { recibirCupon } from './lib/cupon';
+    import { recibirCupon, gastarCupon } from './lib/cupon';
     import { sesion } from './stores/sesion.svelte';
     import { estadoProyectos } from './stores/proyectos.svelte';
+
+    import { obtenerConsentimiento, guardarConsentimiento, registrarPagina, registrarEvento } from './lib/analitica';
+
+    let consentimiento = $state(obtenerConsentimiento());
+    let preferencias = $state(obtenerConsentimiento() === null);
+    let origenRegistrado = false;
+    let usuarioAnterior: string | null | undefined;
+
+    function medirRuta() {
+        registrarPagina(ruta);
+        if (proyectoSeleccionado !== null) registrarEvento('view_project');
+        if (!origenRegistrado && cupon && consentimiento === 'aceptado' && navigator.onLine) {
+            if (['instagram', 'facebook', 'tiktok'].includes(cupon.origen)) {
+                registrarEvento('social_referral', { origen: cupon.origen });
+                origenRegistrado = true;
+            }
+        }
+    }
+
+    function decidirAnalitica(aceptar: boolean) {
+        guardarConsentimiento(aceptar);
+        consentimiento = aceptar ? 'aceptado' : 'rechazado';
+        preferencias = false;
+        if (aceptar) medirRuta();
+        else location.reload();
+    }
+
+    function actualizarCupon() {
+        cupon = recibirCupon();
+    }
 
     // Estado de la ruta actual
     let ruta = $state(location.hash || '#/');
@@ -41,6 +71,7 @@
     // Actualizar la ruta
     function actualizarRuta() {
         ruta = location.hash || '#/';
+        if (montado) medirRuta();
     }
 
     // Abrir detalle
@@ -51,6 +82,7 @@
     // Cerrar detalle
     function cerrarDetalle() {
         location.hash = '#/';
+        estadoProyectos.cargarProyectos();
     }
 
     // Abrir login
@@ -194,6 +226,8 @@
         const usuarioId = sesion.usuarioId;
         if (!montado) return;
         untrack(() => {
+            if (usuarioAnterior && usuarioAnterior !== usuarioId) gastarCupon();
+            usuarioAnterior = usuarioId;
             pendientes = 0;
             avisoCola = '';
             if (usuarioId) {
@@ -217,6 +251,9 @@
         // Cargar proyectos
         estadoProyectos.cargarProyectos();
         montado = true;
+        usuarioAnterior = sesion.usuarioId;
+        medirRuta();
+        window.addEventListener('cupon-actualizado', actualizarCupon);
 
         // Actualizar el contador aunque el formulario guarde sin conexión.
         const intervalo = window.setInterval(() => {
@@ -236,6 +273,7 @@
         return () => {
 
             window.clearInterval(intervalo);
+            window.removeEventListener('cupon-actualizado', actualizarCupon);
 
             window.removeEventListener(
                 'online',
@@ -259,6 +297,18 @@
 />
 
 <main>
+    {#if preferencias}
+        <section class="preferencias" aria-labelledby="titulo-preferencias">
+            <h2 id="titulo-preferencias">Preferencias de privacidad</h2>
+            <p>Con tu permiso utilizamos Google Analytics para conocer el uso de Virtual Art. Puedes rechazarlo sin perder funcionalidades.</p>
+            <p><a href="./privacidad.html">Aviso de privacidad</a></p>
+            <div class="acciones-privacidad">
+                <button type="button" onclick={() => decidirAnalitica(false)}>Rechazar</button>
+                <button type="button" onclick={() => decidirAnalitica(true)}>Aceptar analítica</button>
+            </div>
+        </section>
+    {/if}
+
 
     {#if sesion.autenticado && (pendientes > 0 || sincronizando || avisoCola)}
         <div class="aviso-cache">
@@ -446,6 +496,7 @@
 <!-- Pie de página -->
 
 <footer>
+    <button type="button" onclick={() => preferencias = true}>Preferencias de privacidad</button>
 
     <p>Virtual Art · Comunidad artística</p>
 
@@ -476,6 +527,18 @@
 {/if}
 
 <style>
+    .preferencias {
+        border: 1px solid #16655a;
+        border-radius: 8px;
+        padding: 16px;
+        margin-bottom: 16px;
+    }
+    .acciones-privacidad {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
     .cupon {
         background-color: #ddf5ed;
         border: 1px solid #168f84;
