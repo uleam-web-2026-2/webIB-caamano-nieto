@@ -1,9 +1,12 @@
+
 <script lang="ts">
     import {
         MANUALES,
         nombreEstado,
         puedeCambiar
     } from '../lib/estado';
+
+    import { sesion } from '../stores/sesion.svelte';
 
     import type {
         ProyectoListado,
@@ -22,6 +25,11 @@
             nuevo: EstadoProyecto
         ) => void | Promise<void>;
     } = $props();
+
+    let esPropietario = $derived(
+        sesion.autenticado &&
+        proyecto.usuario_id === sesion.usuarioId
+    );
 </script>
 
 <tr>
@@ -46,20 +54,24 @@
             Ver
         </button>
 
-        {#each MANUALES as nuevo}
+        {#if esPropietario}
 
-            {#if puedeCambiar(proyecto.estado, nuevo)}
+            {#each MANUALES as nuevo}
 
-                <button
-                    type="button"
-                    onclick={() => alCambiarEstado(proyecto.id, nuevo)}
-                    aria-label={`Cambiar ${proyecto.titulo} a ${nombreEstado(nuevo)}`}
-                >
-                    Pasar a {nombreEstado(nuevo)}
-                </button>
+                {#if puedeCambiar(proyecto.estado, nuevo)}
 
-            {/if}
+                    <button
+                        type="button"
+                        onclick={() => alCambiarEstado(proyecto.id, nuevo)}
+                        aria-label={`Cambiar ${proyecto.titulo} a ${nombreEstado(nuevo)}`}
+                    >
+                        Pasar a {nombreEstado(nuevo)}
+                    </button>
 
-        {/each}
+                {/if}
+
+            {/each}
+
+        {/if}
     </td>
 </tr>

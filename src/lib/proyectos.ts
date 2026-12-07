@@ -1,3 +1,4 @@
+
 import { URL_BASE } from './rest';
 
 import {
@@ -30,7 +31,7 @@ export async function cargarProyectosRest():
     Promise<ResultadoListado> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`
+        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`
     );
 
     if (!respuesta.ok) {
@@ -64,7 +65,7 @@ export async function cargarDetalleProyecto(
 ): Promise<ProyectoDetalle> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,dinamicas!proyectos_dinamica_id_fkey(id,nombre,descripcion)&id=eq.${id}`
+        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre,descripcion)&id=eq.${id}`
     );
 
     if (!respuesta.ok) {
@@ -91,7 +92,7 @@ export async function cambiarEstadoProyecto(
 ): Promise<ResultadoCambio> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&estado=eq.${estadoActual}&select=id,titulo,tipo_arte,descripcion,estado,costo,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)`,
+        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&estado=eq.${estadoActual}&select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamica_id,dinamicas!proyectos_dinamica_id_fkey(id,nombre)`,
         {
             method: 'PATCH',
 

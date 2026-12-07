@@ -1,3 +1,4 @@
+
 import {
     ESTADOS,
     nombreEstado,
@@ -10,6 +11,7 @@ import {
 } from '../lib/proyectos';
 
 import { SesionVencida } from '../lib/http';
+import { sesion } from './sesion.svelte';
 
 import type {
     EstadoProyecto,
@@ -110,6 +112,14 @@ async function cambiarEstado(
     id: number,
     nuevo: EstadoProyecto
 ) {
+    if (!sesion.autenticado) {
+
+        aviso =
+            'Debe iniciar sesión para cambiar el estado.';
+
+        return;
+    }
+
     if (!navigator.onLine) {
 
         aviso =
@@ -121,6 +131,15 @@ async function cambiarEstado(
     const proyecto = proyectos.find((p) => p.id === id);
 
     if (!proyecto) return;
+
+    // Comprobar que el usuario sea el propietario
+    if (proyecto.usuario_id !== sesion.usuarioId) {
+
+        aviso =
+            'Solo el propietario puede modificar este proyecto.';
+
+        return;
+    }
 
     if (!puedeCambiar(proyecto.estado, nuevo)) {
 

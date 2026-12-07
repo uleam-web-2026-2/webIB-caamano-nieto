@@ -1,3 +1,4 @@
+
 <script lang="ts">
     import { onMount } from 'svelte';
 
@@ -6,6 +7,7 @@
     } from './lib/proyectos';
 
     import { SesionVencida } from './lib/http';
+    import { sesion } from './stores/sesion.svelte';
 
     import {
         nombreEstado,
@@ -28,6 +30,12 @@
     let cargando = $state(true);
     let error = $state('');
     let aviso = $state('');
+
+    let esPropietario = $derived(
+        sesion.autenticado &&
+        proyecto !== null &&
+        proyecto.usuario_id === sesion.usuarioId
+    );
 
     async function cargarDetalle() {
         cargando = true;
@@ -146,11 +154,13 @@
 
         {/if}
 
-        {#if puedePagar(proyecto.estado, proyecto.costo)}
+        {#if esPropietario && puedePagar(proyecto.estado, proyecto.costo)}
+
             <Pago
                 proyecto={proyecto}
                 alPagar={cargarDetalle}
             />
+
         {/if}
 
     {/if}

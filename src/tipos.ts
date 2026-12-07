@@ -1,3 +1,4 @@
+
 // Virtual Art
 // Hito 3 - Cliente Web
 // Tipos de datos compartidos
@@ -23,6 +24,7 @@ export interface Proyecto {
     costo: number;
     dinamica_id: number | null;
     creado_en: string;
+    usuario_id: string;
 }
 
 export interface VersionProyecto {
