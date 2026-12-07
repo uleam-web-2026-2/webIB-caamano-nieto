@@ -97,15 +97,19 @@
 
             if (!respuesta.ok) {
                 if (datos.code === 'user_already_exists') {
+
                     mensaje = 'El correo electrónico ya está registrado.';
 
                 } else if (datos.code === 'weak_password') {
+
                     mensaje = 'La contraseña no cumple los requisitos de seguridad.';
 
                 } else if (datos.code === 'unexpected_failure') {
+
                     mensaje = 'No se pudo crear la cuenta. El nombre de usuario podría estar ocupado.';
 
                 } else {
+
                     mensaje = 'No se pudo completar el registro. Intente nuevamente.';
                 }
 
@@ -115,8 +119,11 @@
             registroExitoso = true;
 
             if (datos.access_token) {
+
                 mensaje = 'Registro completado. Ya puede iniciar sesión.';
+
             } else {
+
                 mensaje = 'Solicitud de registro recibida. Revise su correo electrónico para confirmar la cuenta.';
             }
 
@@ -126,11 +133,13 @@
             confirmarContrasena = '';
 
         } catch (error) {
+
             console.error(error);
 
             mensaje = 'No se pudo conectar con Supabase.';
 
         } finally {
+
             procesando = false;
         }
     }
@@ -142,14 +151,17 @@
     onclose={cerrar}
     aria-labelledby="titulo-registro"
 >
+
     <div class="modal-encabezado">
 
         <div>
+
             <p class="modal-marca">✦ VIRTUAL ART</p>
 
             <h2 id="titulo-registro">
                 Crear una cuenta
             </h2>
+
         </div>
 
         <button
@@ -219,6 +231,24 @@
                 required
             />
 
+            <!-- Aviso de privacidad -->
+
+            <p class="aviso-privacidad">
+
+                Consulta nuestro
+
+                <a
+                    href="./privacidad.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    Aviso de privacidad
+                </a>
+
+                para conocer cómo tratamos tus datos personales.
+
+            </p>
+
             <button
                 type="submit"
                 disabled={procesando}
@@ -233,12 +263,15 @@
     {/if}
 
     {#if mensaje}
+
         <p role="status">
             {mensaje}
         </p>
+
     {/if}
 
     <p class="enlace-registro">
+
         ¿Ya tienes una cuenta?
 
         <button
@@ -249,6 +282,7 @@
         >
             Iniciar sesión
         </button>
+
     </p>
 
 </dialog>
@@ -268,5 +302,23 @@
         font-weight: bold;
         cursor: pointer;
         text-decoration: underline;
+    }
+
+    .aviso-privacidad {
+        font-size: 0.85rem;
+        line-height: 1.5;
+        color: #475569;
+        margin: 14px 0;
+    }
+
+    .aviso-privacidad a {
+        color: #0f766e;
+        font-weight: bold;
+        text-decoration: underline;
+    }
+
+    .aviso-privacidad a:focus-visible {
+        outline: 3px solid #0f766e;
+        outline-offset: 3px;
     }
 </style>

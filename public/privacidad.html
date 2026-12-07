@@ -1,9 +1,12 @@
+
 <!doctype html>
 <html lang="es">
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
     <title>Aviso de privacidad — Virtual Art</title>
+
     <style>
         body {
             font-family: system-ui, -apple-system, sans-serif;
@@ -12,36 +15,142 @@
             padding: 0 20px;
             line-height: 1.6;
             color: #1e293b;
+            background-color: #ffffff;
         }
-        h1 { color: #0f172a; }
-        h2 { margin-top: 28px; color: #0f766e; }
-        a { color: #0f766e; }
+
+        h1 {
+            color: #0f172a;
+        }
+
+        h2 {
+            margin-top: 28px;
+            color: #0f766e;
+        }
+
+        a {
+            color: #0f766e;
+        }
+
+        a:focus-visible {
+            outline: 3px solid #0f766e;
+            outline-offset: 4px;
+        }
     </style>
 </head>
+
 <body>
-    <h1>Aviso de privacidad — Virtual Art</h1>
-    <p>Última actualización: diciembre de 2026.</p>
 
-    <h2>1. Datos personales que recopilamos</h2>
-    <p>
-        Para gestionar el registro de artistas y la publicación de proyectos creativos, Virtual Art almacena únicamente el correo electrónico de autenticación y la información de los proyectos artísticos registrados voluntariamente por el usuario (título, tipo de arte, descripción, dinámica asociada y estado de publicación).
-    </p>
+    <main>
 
-    <h2>2. Pagos simulados</h2>
-    <p>
-        El proceso de publicación de proyectos utiliza un microfrontend de pago simulado con fines académicos. No se almacenan números de tarjeta reales, códigos CVC ni datos bancarios en nuestras bases de datos.
-    </p>
+        <h1>Aviso de privacidad — Virtual Art</h1>
 
-    <h2>3. Inteligencia artificial</h2>
-    <p>
-        Virtual Art ofrece un asistente opcional para ayudar a redactar descripciones de proyectos artísticos. Cuando el usuario solicita una sugerencia, únicamente el texto breve de su idea, el título tentativo y el tipo de arte se envían de forma segura a través de Supabase Edge Functions hacia la API de Google Gemini. No se envían datos personales, correos electrónicos ni información de pago. El uso de esta herramienta es voluntario y la sugerencia generada siempre requiere revisión y aceptación explícita del artista antes de guardarse.
-    </p>
+        <p>Última actualización: diciembre de 2026.</p>
 
-    <h2>4. Derechos del usuario</h2>
-    <p>
-        El artista conserva el control total sobre sus proyectos y borradores, pudiendo editarlos o eliminarlos en cualquier momento desde su cuenta.
-    </p>
+        <h2>Qué datos pedimos</h2>
 
-    <p><a href="./">← Volver a Virtual Art</a></p>
+        <p>
+            Solicitamos un nombre de usuario, correo electrónico
+            y contraseña para crear una cuenta.
+            También recopilamos la información que el artista
+            registra voluntariamente sobre sus proyectos:
+            título, tipo de arte, descripción, dinámica,
+            estado y costo.
+        </p>
+
+        <h2>Para qué los usamos</h2>
+
+        <p>
+            Utilizamos estos datos para gestionar las cuentas,
+            autenticar a los usuarios, registrar proyectos
+            artísticos y permitir que sus propietarios
+            administren sus estados.
+        </p>
+
+        <p>
+            Los pagos de promoción son simulados y tienen
+            fines académicos. No se cobra dinero real ni
+            se almacenan números de tarjetas o códigos CVC
+            en nuestra base de datos.
+        </p>
+
+        <h2>Quién los ve</h2>
+
+        <p>
+            Los visitantes pueden consultar los proyectos
+            disponibles en la plataforma.
+            Únicamente los propietarios autenticados pueden
+            modificar el estado y realizar el pago simulado
+            de sus propios proyectos.
+        </p>
+
+        <p>
+            Supabase proporciona los servicios de autenticación
+            y almacenamiento. Los correos electrónicos y las
+            contraseñas no se muestran públicamente.
+        </p>
+
+        <h2>Analítica</h2>
+
+        <p>
+            Virtual Art puede utilizar servicios de analítica
+            de terceros para conocer el número de visitas,
+            el origen del tráfico y el uso de la plataforma.
+            Estas estadísticas permiten evaluar y mejorar
+            la experiencia de los usuarios.
+        </p>
+
+        <h2>Inteligencia artificial</h2>
+
+        <p>
+            Virtual Art ofrece un asistente opcional para
+            redactar descripciones de proyectos artísticos.
+        </p>
+
+        <p>
+            Cuando se solicita una sugerencia, la idea breve,
+            el título y el tipo de arte se envían mediante
+            una función de Supabase a Google Gemini.
+        </p>
+
+        <p>
+            En el nivel gratuito de Gemini, Google puede
+            utilizar el contenido enviado para mejorar sus
+            productos. Por este motivo, recomendamos no
+            introducir datos personales, confidenciales
+            ni información bancaria en el asistente.
+        </p>
+
+        <p>
+            La sugerencia debe ser revisada y aceptada
+            por el artista antes de guardar el proyecto.
+            El usuario puede completar el formulario
+            manualmente sin utilizar inteligencia artificial.
+        </p>
+
+        <h2>Contacto</h2>
+
+        <p>
+            Los usuarios pueden solicitar información sobre
+            el tratamiento de sus datos personales al equipo
+            responsable de Virtual Art.
+        </p>
+
+        <p>
+            Aceptar ser contactado para encuestas,
+            evaluaciones o actividades de mejora es opcional
+            y no condiciona el uso de la plataforma.
+        </p>
+
+        <p>
+            Virtual Art es un proyecto académico de la
+            Universidad Laica Eloy Alfaro de Manabí.
+        </p>
+
+        <p>
+            <a href="./">← Volver a Virtual Art</a>
+        </p>
+
+    </main>
+
 </body>
 </html>

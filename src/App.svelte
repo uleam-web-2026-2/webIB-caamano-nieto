@@ -1,3 +1,4 @@
+
 <script lang="ts">
     import { onMount } from 'svelte';
 
@@ -161,6 +162,7 @@
         );
 
         return () => {
+
             window.removeEventListener(
                 'online',
                 actualizarConexion
@@ -205,8 +207,13 @@
     {#if cupon}
 
         <p class="cupon" data-cupon={cupon.codigo}>
+
             Llegó por nuestra publicación: tiene el cupón
-            <strong>{cupon.codigo}</strong>, 10% menos en su primer pago.
+
+            <strong>{cupon.codigo}</strong>,
+
+            10% menos en su primer pago.
+
         </p>
 
     {/if}
@@ -340,9 +347,22 @@
 
 </main>
 
+<!-- Pie de página -->
+
 <footer>
 
     <p>Virtual Art · Comunidad artística</p>
+
+    <p>
+        <a
+            class="enlace-privacidad"
+            href="./privacidad.html"
+            target="_blank"
+            rel="noopener noreferrer"
+        >
+            Aviso de privacidad
+        </a>
+    </p>
 
 </footer>
 
@@ -417,7 +437,15 @@
         margin: 0;
         padding: 0 5px;
     }
+
+    .enlace-privacidad {
+        color: inherit;
+        font-size: 0.9rem;
+        text-decoration: underline;
+    }
+
+    .enlace-privacidad:focus-visible {
+        outline: 2px solid currentColor;
+        outline-offset: 4px;
+    }
 </style>
-<footer style="margin-top: 40px; padding: 16px 0; border-top: 1px solid #e2e8f0; text-align: center; font-size: 0.9rem;">
-    <a href="./privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a>
-</footer>
