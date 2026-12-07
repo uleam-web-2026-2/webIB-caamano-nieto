@@ -1,3 +1,4 @@
+
 <script lang="ts">
     import { onMount } from 'svelte';
 
@@ -7,6 +8,16 @@
         peticionRest,
         SesionVencida
     } from './lib/http';
+
+    import {
+        guardarPendiente,
+        obtenerPendientes,
+        sincronizarPendientes
+    } from './lib/colaProyectos';
+
+    import type {
+        ProyectoPendiente
+    } from './lib/colaProyectos';
 
     import { validarProyecto } from './lib/validaciones';
 
@@ -19,7 +30,8 @@
         Borrador
     } from './tipos';
 
-    const CLAVE_BORRADOR = 'virtualart.borrador';
+    const CLAVE_BORRADOR =
+        `virtualart.borrador.${sesion.usuarioId ?? 'anonimo'}`;
 
     let {
         alRegistrar = () => {}
@@ -40,6 +52,8 @@
     let mensaje = $state('');
     let esError = $state(false);
     let hayBorrador = $state(false);
+
+    let conectado = $state(navigator.onLine);
 
     let errores = $state({
         titulo: '',
@@ -65,12 +79,16 @@
 
     // Recuperar borrador
     function leerBorrador() {
-        const guardado = sessionStorage.getItem(CLAVE_BORRADOR);
+
+        const guardado =
+            sessionStorage.getItem(CLAVE_BORRADOR);
 
         if (guardado === null) return;
 
         try {
-            const dato = JSON.parse(guardado) as Partial<Borrador>;
+
+            const dato =
+                JSON.parse(guardado) as Partial<Borrador>;
 
             titulo = typeof dato.titulo === 'string'
                 ? dato.titulo : '';
@@ -89,6 +107,7 @@
             );
 
         } catch (error) {
+
             console.error('Borrador corrupto:', error);
 
             sessionStorage.removeItem(CLAVE_BORRADOR);
@@ -97,6 +116,7 @@
 
     // Guardar borrador automáticamente
     function guardarBorrador() {
+
         const vacio =
             titulo.trim() === '' &&
             tipoArte.trim() === '' &&
@@ -104,9 +124,11 @@
             dinamicaId === '';
 
         if (vacio) {
+
             sessionStorage.removeItem(CLAVE_BORRADOR);
 
             hayBorrador = false;
+
             return;
         }
 
@@ -127,6 +149,7 @@
 
     // Limpiar formulario y borrador
     function limpiarBorrador() {
+
         sessionStorage.removeItem(CLAVE_BORRADOR);
 
         titulo = '';
@@ -147,6 +170,7 @@
 
     // Cargar dinámicas desde Supabase
     async function cargarDinamicas() {
+
         cargandoDinamicas = true;
         errorDinamicas = '';
 
@@ -154,6 +178,7 @@
             `${URL_BASE}/rest/v1/dinamicas?select=id,nombre&order=nombre.asc`;
 
         try {
+
             let respuesta: Response;
 
             try {
@@ -171,11 +196,11 @@
                 mensaje =
                     'Su sesión venció. Inicie sesión otra vez.';
 
-                // Reintentar la consulta pública una sola vez
                 respuesta = await peticionRest(url);
             }
 
             if (!respuesta.ok) {
+
                 throw new Error(
                     'Supabase respondió ' + respuesta.status
                 );
@@ -188,15 +213,17 @@
             console.error('Error al cargar dinámicas:', error);
 
             errorDinamicas =
-                'No se pudieron cargar las dinámicas.';
+                'No se pudieron cargar las dinámicas. Puede registrar el proyecto sin seleccionar una.';
 
         } finally {
+
             cargandoDinamicas = false;
         }
     }
 
     // Registrar proyecto
     async function registrarProyecto(evento: SubmitEvent) {
+
         evento.preventDefault();
 
         if (enviando) return;
@@ -204,15 +231,21 @@
         mensaje = '';
         esError = false;
 
-        // Validar antes de enviar
+        // Validar antes de guardar
         if (!validar()) {
+
             esError = true;
+
             mensaje = 'Corrige los campos indicados.';
+
             return;
         }
 
-        // Comprobar autenticación compartida
-        if (!sesion.autenticado) {
+        // Comprobar autenticación
+        const usuarioId = sesion.usuarioId;
+
+        if (!sesion.autenticado || !usuarioId) {
+
             esError = true;
 
             mensaje =
@@ -223,54 +256,69 @@
 
         enviando = true;
 
-        // Conservar los datos antes de enviar
-        guardarBorrador();
-
         try {
-            const respuesta = await peticionRest(
-                `${URL_BASE}/rest/v1/proyectos`,
-                {
-                    method: 'POST',
 
-                    headers: {
-                        Prefer: 'return=representation'
-                    },
+            // Conservar los datos del formulario
+            guardarBorrador();
 
-                    body: JSON.stringify({
-                        titulo: titulo.trim(),
-                        tipo_arte: tipoArte.trim(),
-                        descripcion: descripcion.trim() || null,
-                        estado: 'borrador',
-                        dinamica_id: dinamicaId
-                            ? Number(dinamicaId)
-                            : null
-                    })
-                }
-            );
+            // Crear una operación única
+            const proyecto: ProyectoPendiente = {
 
-            if (!respuesta.ok) {
-                esError = true;
+                operacion_id: crypto.randomUUID(),
 
-                mensaje =
-                    `No se pudo registrar el proyecto (respondió ${respuesta.status}).`;
+                usuario_id: usuarioId,
 
-                return;
-            }
+                titulo: titulo.trim(),
 
-            const filas = await respuesta.json();
+                tipo_arte: tipoArte.trim(),
 
-            if (!Array.isArray(filas) || filas.length === 0) {
-                esError = true;
+                descripcion: descripcion.trim() || null,
 
-                mensaje =
-                    'No se pudo confirmar el registro del proyecto.';
+                estado: 'borrador',
 
-                return;
-            }
+                dinamica_id: dinamicaId
+                    ? Number(dinamicaId)
+                    : null
+            };
 
+            // Guardar primero en IndexedDB
+            await guardarPendiente(proyecto);
+
+            // El proyecto ya está almacenado localmente
             limpiarBorrador();
 
-            mensaje = 'Proyecto registrado correctamente.';
+            // Si no existe conexión
+            if (!navigator.onLine) {
+
+                mensaje =
+                    'Proyecto guardado sin conexión. Se sincronizará cuando vuelva internet.';
+
+                return;
+            }
+
+            // Intentar sincronizar con Supabase
+            mensaje = 'Sincronizando proyecto...';
+
+            await sincronizarPendientes();
+
+            // Comprobar si la operación continúa pendiente
+            const pendientes =
+                await obtenerPendientes(usuarioId);
+
+            const siguePendiente = pendientes.some(
+                (p) => p.operacion_id === proyecto.operacion_id
+            );
+
+            if (siguePendiente) {
+
+                mensaje =
+                    'Proyecto guardado localmente. Pendiente de sincronización con Supabase.';
+
+                return;
+            }
+
+            mensaje =
+                'Proyecto registrado correctamente.';
 
             // Actualizar listado
             try {
@@ -278,7 +326,11 @@
                 await alRegistrar();
 
             } catch (error) {
-                console.error('Error al actualizar listado:', error);
+
+                console.error(
+                    'Error al actualizar listado:',
+                    error
+                );
 
                 mensaje =
                     'Proyecto registrado, pero no se pudo actualizar el listado.';
@@ -288,31 +340,78 @@
 
             esError = true;
 
-            if (error instanceof SesionVencida) {
-
-                mensaje =
-                    'Su sesión venció. Inicie sesión nuevamente. Su borrador se ha conservado.';
-
-                return;
-            }
-
-            console.error('Error al registrar proyecto:', error);
+            console.error(
+                'Error al guardar proyecto:',
+                error
+            );
 
             mensaje =
-                'Error de conexión al guardar el proyecto.';
+                'No se pudo completar la operación. Revise los proyectos pendientes antes de volver a registrar.';
 
         } finally {
+
             enviando = false;
         }
     }
 
+    // Detectar cambios de conexión
+    function actualizarConexion() {
+
+        conectado = navigator.onLine;
+
+        if (conectado) {
+            cargarDinamicas();
+        }
+    }
+
     onMount(() => {
+
         leerBorrador();
+
         cargarDinamicas();
+
+        window.addEventListener(
+            'online',
+            actualizarConexion
+        );
+
+        window.addEventListener(
+            'offline',
+            actualizarConexion
+        );
+
+        return () => {
+
+            window.removeEventListener(
+                'online',
+                actualizarConexion
+            );
+
+            window.removeEventListener(
+                'offline',
+                actualizarConexion
+            );
+        };
     });
 </script>
 
 <h2>Registrar nuevo proyecto</h2>
+
+{#if !conectado}
+
+    <div class="aviso-offline" role="status">
+
+        <strong>Sin conexión a internet.</strong>
+
+        <p>
+            Puedes registrar tu proyecto.
+            Se guardará en este dispositivo hasta recuperar
+            la conexión.
+        </p>
+
+    </div>
+
+{/if}
 
 <form
     onsubmit={registrarProyecto}
@@ -320,7 +419,10 @@
     onchange={guardarBorrador}
     novalidate
 >
-    <label for="titulo">Título del proyecto</label>
+
+    <label for="titulo">
+        Título del proyecto
+    </label>
 
     <input
         id="titulo"
@@ -328,18 +430,24 @@
         type="text"
         bind:value={titulo}
         aria-invalid={Boolean(errores.titulo)}
-        aria-describedby={errores.titulo ? 'error-titulo' : undefined}
+        aria-describedby={errores.titulo
+            ? 'error-titulo'
+            : undefined}
         disabled={enviando}
         required
     />
 
     {#if errores.titulo}
+
         <p id="error-titulo" class="error-campo">
             {errores.titulo}
         </p>
+
     {/if}
 
-    <label for="tipo_arte">Tipo de arte</label>
+    <label for="tipo_arte">
+        Tipo de arte
+    </label>
 
     <input
         id="tipo_arte"
@@ -348,62 +456,110 @@
         placeholder="Ej. Ilustración digital, Fotografía, Pintura"
         bind:value={tipoArte}
         aria-invalid={Boolean(errores.tipoArte)}
-        aria-describedby={errores.tipoArte ? 'error-tipo' : undefined}
+        aria-describedby={errores.tipoArte
+            ? 'error-tipo'
+            : undefined}
         disabled={enviando}
         required
     />
 
     {#if errores.tipoArte}
+
         <p id="error-tipo" class="error-campo">
             {errores.tipoArte}
         </p>
+
     {/if}
 
-    <label for="dinamica">Dinámica artística</label>
+    <label for="dinamica">
+        Dinámica artística
+    </label>
 
     <select
         id="dinamica"
         name="dinamica"
         bind:value={dinamicaId}
-        disabled={cargandoDinamicas || enviando || Boolean(errorDinamicas)}
+        disabled={cargandoDinamicas ||
+            enviando ||
+            Boolean(errorDinamicas)}
     >
+
         <option value="">Sin dinámica</option>
 
+        {#if dinamicaId && !dinamicas.some(
+            (d) => String(d.id) === dinamicaId
+        )}
+
+            <option value={dinamicaId}>
+                Dinámica seleccionada anteriormente
+            </option>
+
+        {/if}
+
         {#each dinamicas as d (d.id)}
+
             <option value={String(d.id)}>
                 {d.nombre}
             </option>
+
         {/each}
+
     </select>
 
     {#if cargandoDinamicas}
 
-        <p role="status">Cargando dinámicas...</p>
+        <p role="status">
+            Cargando dinámicas...
+        </p>
 
     {:else if errorDinamicas}
 
-        <p role="alert">{errorDinamicas}</p>
+        <p role="status">
+            {errorDinamicas}
+        </p>
 
-        <button
-            type="button"
-            onclick={cargarDinamicas}
-            disabled={enviando}
-        >
-            Reintentar dinámicas
-        </button>
+        {#if conectado}
+
+            <button
+                type="button"
+                onclick={cargarDinamicas}
+                disabled={enviando}
+            >
+                Reintentar dinámicas
+            </button>
+
+        {/if}
 
     {/if}
 
-    <label for="descripcion">Descripción</label>
+    <label for="descripcion">
+        Descripción
+    </label>
 
-    <Asistente
-        {titulo}
-        {tipoArte}
-        alAplicar={(texto) => {
-            descripcion = texto;
-            guardarBorrador();
-        }}
-    />
+    {#if conectado && !enviando}
+
+        <Asistente
+            {titulo}
+            {tipoArte}
+            alAplicar={(texto) => {
+
+                descripcion = texto;
+
+                guardarBorrador();
+            }}
+        />
+
+    {:else if !conectado}
+
+        <p class="nota-offline">
+
+            El asistente de inteligencia artificial
+            necesita conexión a internet.
+            Puedes redactar la descripción manualmente.
+
+        </p>
+
+    {/if}
 
     <textarea
         id="descripcion"
@@ -418,44 +574,66 @@
     ></textarea>
 
     <small id="contador-descripcion">
+
         {descripcion.length}/500 caracteres
+
     </small>
 
     {#if errores.descripcion}
+
         <p id="error-descripcion" class="error-campo">
+
             {errores.descripcion}
+
         </p>
+
     {/if}
 
-    <div style="display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap;">
+    <div class="acciones-formulario">
 
         <button
             type="submit"
-            disabled={enviando || cargandoDinamicas || Boolean(errorDinamicas)}
+            disabled={enviando}
         >
-            {enviando ? 'Guardando...' : 'Guardar proyecto'}
+
+            {enviando
+                ? 'Guardando...'
+                : conectado
+                    ? 'Guardar proyecto'
+                    : 'Guardar sin conexión'}
+
         </button>
 
         {#if hayBorrador}
+
             <button
                 type="button"
                 onclick={limpiarBorrador}
                 disabled={enviando}
             >
+
                 Descartar borrador
+
             </button>
+
         {/if}
 
     </div>
+
 </form>
 
 {#if mensaje}
+
     <p role={esError ? 'alert' : 'status'}>
+
         {mensaje}
+
     </p>
+
 {/if}
 
 <style>
+
     .error-campo {
         color: #b42318;
         font-size: 0.85rem;
@@ -472,4 +650,32 @@
         margin-top: 4px;
         color: #526663;
     }
+
+    .aviso-offline {
+        background-color: #fff4dc;
+        border: 1px solid #d6a54c;
+        border-left: 5px solid #b7791f;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin-bottom: 16px;
+        color: #704b10;
+    }
+
+    .aviso-offline p {
+        margin: 6px 0 0;
+    }
+
+    .nota-offline {
+        color: #475569;
+        font-size: 0.85rem;
+    }
+
+    .acciones-formulario {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 12px;
+        flex-wrap: wrap;
+    }
+
 </style>

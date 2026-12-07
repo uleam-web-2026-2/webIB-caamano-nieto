@@ -1,6 +1,7 @@
-
 <script lang="ts">
-    import { onMount } from 'svelte';
+    import { onMount, untrack } from 'svelte';
+
+    import { obtenerPendientes, sincronizarPendientes } from './lib/colaProyectos';
 
     import Encabezado from './components/Encabezado.svelte';
     import FiltroEstado from './components/FiltroEstado.svelte';
@@ -132,10 +133,75 @@
         });
     }
 
-    // Actualizar listado al cambiar la conexión
-    function actualizarConexion() {
-        estadoProyectos.cargarProyectos();
+    // Estado de la cola local
+    let pendientes = $state(0);
+    let conectado = $state(navigator.onLine);
+    let sincronizando = $state(false);
+    let avisoCola = $state('');
+    let montado = $state(false);
+
+    async function actualizarPendientes() {
+        const usuarioId = sesion.usuarioId;
+        if (!usuarioId) {
+            pendientes = 0;
+            return;
+        }
+        try {
+            const cola = await obtenerPendientes(usuarioId);
+            if (sesion.usuarioId === usuarioId) {
+                pendientes = cola.length;
+            }
+        } catch (error) {
+            console.error('Error al consultar IndexedDB:', error);
+            if (sesion.usuarioId === usuarioId) {
+                avisoCola = 'No se pudo consultar la cola local.';
+            }
+        }
     }
+
+    async function sincronizarCola() {
+        const usuarioId = sesion.usuarioId;
+        if (!usuarioId || sincronizando || !navigator.onLine) return;
+
+        sincronizando = true;
+        try {
+            const registrados = await sincronizarPendientes();
+            if (sesion.usuarioId === usuarioId && registrados > 0) {
+                avisoCola = `Operaciones sincronizadas: ${registrados}.`;
+                await estadoProyectos.cargarProyectos();
+            }
+        } catch (error) {
+            console.error('Error de sincronización:', error);
+            if (sesion.usuarioId === usuarioId) {
+                avisoCola = 'No se pudo sincronizar. Intente nuevamente.';
+            }
+        } finally {
+            sincronizando = false;
+            await actualizarPendientes();
+        }
+    }
+
+    // Actualizar listado y cola al cambiar la conexión
+    function actualizarConexion() {
+        conectado = navigator.onLine;
+        estadoProyectos.cargarProyectos();
+        actualizarPendientes();
+        if (conectado) sincronizarCola();
+    }
+
+    // Reaccionar al inicio o cierre de sesión
+    $effect(() => {
+        const usuarioId = sesion.usuarioId;
+        if (!montado) return;
+        untrack(() => {
+            pendientes = 0;
+            avisoCola = '';
+            if (usuarioId) {
+                actualizarPendientes();
+                sincronizarCola();
+            }
+        });
+    });
 
     onMount(() => {
 
@@ -150,6 +216,12 @@
 
         // Cargar proyectos
         estadoProyectos.cargarProyectos();
+        montado = true;
+
+        // Actualizar el contador aunque el formulario guarde sin conexión.
+        const intervalo = window.setInterval(() => {
+            actualizarPendientes();
+        }, 2000);
 
         window.addEventListener(
             'online',
@@ -162,6 +234,8 @@
         );
 
         return () => {
+
+            window.clearInterval(intervalo);
 
             window.removeEventListener(
                 'online',
@@ -185,6 +259,25 @@
 />
 
 <main>
+
+    {#if sesion.autenticado && (pendientes > 0 || sincronizando || avisoCola)}
+        <div class="aviso-cache">
+            <p role="status">
+                {#if sincronizando}
+                    Sincronizando proyectos pendientes...
+                {:else if pendientes > 0}
+                    Proyectos pendientes de sincronización: {pendientes}.
+                    {#if !conectado} Sin conexión a internet. {/if}
+                {/if}
+                {avisoCola}
+            </p>
+            {#if pendientes > 0 && conectado}
+                <button type="button" onclick={sincronizarCola} disabled={sincronizando}>
+                    Reintentar sincronización
+                </button>
+            {/if}
+        </div>
+    {/if}
 
     {#if avisoConfirmacion}
 
@@ -236,7 +329,10 @@
             <section id="formulario">
 
                 <Formulario
-                    alRegistrar={estadoProyectos.cargarProyectos}
+                    alRegistrar={async () => {
+                        await actualizarPendientes();
+                        await estadoProyectos.cargarProyectos();
+                    }}
                 />
 
             </section>
