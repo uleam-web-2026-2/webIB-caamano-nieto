@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
+    import CambiarContrasena from './CambiarContrasena.svelte';
     import { registrarEvento } from './lib/analitica';
 
     import {
@@ -10,15 +11,18 @@
     import { sesion } from './stores/sesion.svelte';
 
     let {
-        cerrar
+        cerrar, abrirRecuperacion
     }: {
         cerrar: () => void;
+        abrirRecuperacion: () => void;
     } = $props();
 
     let dialogo: HTMLDialogElement;
 
     let correo = $state('');
     let contrasena = $state('');
+    let visible = $state(false);
+    let cambiar = $state(false);
     let procesando = $state(false);
     let mensaje = $state('');
 
@@ -120,6 +124,7 @@
 
     function cerrarSesion() {
         sesion.cerrar();
+        cambiar = false;
 
         correo = '';
         contrasena = '';
@@ -171,6 +176,16 @@
             {sesion.correo}
         </p>
 
+        {#if cambiar}
+            <CambiarContrasena cancelar={() => cambiar = false} alCompletar={() => {
+                cambiar = false;
+                sesion.cerrar();
+                mensaje = 'Contraseña actualizada. Inicia sesión nuevamente.';
+            }} />
+        {:else}
+            <button type="button" onclick={() => { mensaje = ''; cambiar = true; }}>Cambiar contraseña</button>
+        {/if}
+
         <button
             type="button"
             onclick={cerrarSesion}
@@ -200,12 +215,13 @@
 
             <input
                 id="contrasena"
-                type="password"
+                type={visible ? 'text' : 'password'}
                 bind:value={contrasena}
                 autocomplete="current-password"
                 required
             />
 
+            <button type="button" onclick={() => visible = !visible}>{visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}</button>
             <button
                 type="submit"
                 disabled={procesando}
@@ -216,6 +232,7 @@
             </button>
 
         </form>
+        <button type="button" disabled={procesando} onclick={abrirRecuperacion}>¿Olvidaste tu contraseña?</button>
 
     {/if}
 
