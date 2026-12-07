@@ -20,6 +20,7 @@
     let nombreUsuario = $state('');
     let correo = $state('');
     let contrasena = $state('');
+    let visible = $state(false);
     let confirmarContrasena = $state('');
 
     let procesando = $state(false);
@@ -213,7 +214,7 @@
 
             <input
                 id="contrasena-registro"
-                type="password"
+                type={visible ? 'text' : 'password'}
                 bind:value={contrasena}
                 autocomplete="new-password"
                 minlength="8"
@@ -226,12 +227,14 @@
 
             <input
                 id="confirmar-registro"
-                type="password"
+                type={visible ? 'text' : 'password'}
                 bind:value={confirmarContrasena}
                 autocomplete="new-password"
                 minlength="8"
                 required
             />
+
+            <button type="button" onclick={() => visible = !visible}>{visible ? 'Ocultar contraseñas' : 'Mostrar contraseñas'}</button>
 
             <!-- Aviso de privacidad -->
 

@@ -11,6 +11,8 @@
     import DetalleProyecto from './DetalleProyecto.svelte';
     import Login from './Login.svelte';
     import Registro from './Registro.svelte';
+    import RecuperarContrasena from './RecuperarContrasena.svelte';
+    import NuevaContrasena from './NuevaContrasena.svelte';
 
     import { recibirCupon, gastarCupon } from './lib/cupon';
     import { sesion } from './stores/sesion.svelte';
@@ -63,6 +65,8 @@
             : null
     );
 
+    let mostrarRecuperacion = $state(false);
+    let tokenRecuperacion = $state('');
     let mostrarLogin = $state(false);
     let mostrarRegistro = $state(false);
     let avisoConfirmacion = $state('');
@@ -70,6 +74,7 @@
 
     // Actualizar la ruta
     function actualizarRuta() {
+        comprobarConfirmacion();
         ruta = location.hash || '#/';
         if (montado) medirRuta();
     }
@@ -87,6 +92,7 @@
 
     // Abrir login
     function abrirLogin() {
+        mostrarRecuperacion = false;
         mostrarRegistro = false;
         mostrarLogin = true;
     }
@@ -114,6 +120,19 @@
             location.hash.slice(1)
         );
 
+        if (parametros.get('type') === 'recovery') {
+            const token = parametros.get('access_token');
+            history.replaceState(null, '', '#/');
+            ruta = '#/';
+            sesion.cerrar();
+            if (token && !parametros.has('error') && !parametros.has('error_code')) {
+                tokenRecuperacion = token;
+            } else {
+                avisoConfirmacion = 'Enlace de recuperación inválido o vencido.';
+            }
+            return;
+        }
+
         const error =
             parametros.has('error') ||
             parametros.has('error_code');
@@ -127,12 +146,12 @@
             // Limpiar los parámetros de autenticación
             history.replaceState(null, '', '#/');
 
-            actualizarRuta();
+            ruta = '#/';
 
             if (error) {
 
                 avisoConfirmacion =
-                    'No se pudo confirmar la cuenta. Revise el enlace recibido.';
+                    'El enlace de autenticación no es válido o ha vencido. Solicite uno nuevo.';
 
             } else {
 
@@ -513,9 +532,17 @@
 
 </footer>
 
-{#if mostrarLogin}
-
-    <Login cerrar={cerrarLogin} />
+{#if tokenRecuperacion}
+    <NuevaContrasena token={tokenRecuperacion} cerrar={() => { tokenRecuperacion = ''; }} alCompletar={() => {
+        tokenRecuperacion = '';
+        sesion.cerrar();
+        avisoConfirmacion = 'Contraseña actualizada. Inicia sesión nuevamente.';
+        abrirLogin();
+    }} />
+{:else if mostrarRecuperacion}
+    <RecuperarContrasena cerrar={() => mostrarRecuperacion = false} volver={abrirLogin} />
+{:else if mostrarLogin}
+    <Login cerrar={cerrarLogin} abrirRecuperacion={() => { mostrarLogin = false; mostrarRecuperacion = true; }} />
 
 {:else if mostrarRegistro}
 
