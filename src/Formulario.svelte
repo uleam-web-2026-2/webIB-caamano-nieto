@@ -210,7 +210,10 @@
 
         } catch (error) {
 
-            console.error('Error al cargar dinámicas:', error);
+            console.error(
+                'Error al cargar dinámicas:',
+                error
+            );
 
             errorDinamicas =
                 'No se pudieron cargar las dinámicas. Puede registrar el proyecto sin seleccionar una.';
@@ -284,10 +287,10 @@
             // Guardar primero en IndexedDB
             await guardarPendiente(proyecto);
 
-            // El proyecto ya está almacenado localmente
+            // Limpiar formulario
             limpiarBorrador();
 
-            // Si no existe conexión
+            // Comprobar conexión
             if (!navigator.onLine) {
 
                 mensaje =
@@ -301,7 +304,7 @@
 
             await sincronizarPendientes();
 
-            // Comprobar si la operación continúa pendiente
+            // Comprobar si continúa pendiente
             const pendientes =
                 await obtenerPendientes(usuarioId);
 
@@ -541,9 +544,11 @@
         <Asistente
             {titulo}
             {tipoArte}
-            alAplicar={(texto) => {
+            alAplicar={(propuesta) => {
 
-                descripcion = texto;
+                titulo = propuesta.titulo;
+
+                descripcion = propuesta.descripcion;
 
                 guardarBorrador();
             }}

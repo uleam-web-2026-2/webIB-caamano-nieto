@@ -58,7 +58,6 @@ Deno.serve(async (req) => {
         }
     );
 
-    // Validar usuario autenticado
     const {
         data: { user },
         error: errorAuth
@@ -88,7 +87,7 @@ Deno.serve(async (req) => {
         }, 400);
     }
 
-    // Validar los tipos de datos recibidos
+    // Validar datos recibidos
     if (
         !body ||
         typeof body.idea !== 'string' ||
@@ -104,10 +103,9 @@ Deno.serve(async (req) => {
 
     const idea = body.idea.trim();
 
-    // Validar longitud de la idea
     if (idea.length < 5) {
         return responder({
-            error: 'Escriba al menos una frase corta con su idea (mínimo 5 caracteres).'
+            error: 'Escriba una idea de al menos 5 caracteres.'
         }, 400);
     }
 
@@ -128,36 +126,35 @@ Deno.serve(async (req) => {
 
     // Preparar contexto del proyecto
     const contextoTitulo = body.titulo?.trim()
-        ? `Título tentativo: "${body.titulo.trim()}". `
+        ? `Título tentativo: "${body.titulo.trim().slice(0, 200)}". `
         : '';
 
     const contextoTipo = body.tipoArte?.trim()
-        ? `Disciplina artística: ${body.tipoArte.trim()}. `
+        ? `Disciplina artística: ${body.tipoArte.trim().slice(0, 200)}. `
         : '';
 
     // Instrucciones para Gemini
     const prompt = `
-Eres un curador y editor de textos para "Virtual Art",
+Eres un curador y editor de textos para Virtual Art,
 una plataforma de artistas visuales y creativos.
 
-Redacta una descripción clara, atractiva y profesional
-en español para presentar un proyecto artístico.
+Genera un título atractivo de máximo 80 caracteres
+y una descripción profesional de máximo 300 caracteres.
 
-Escribe únicamente 2 oraciones completas,
-con un máximo de 300 caracteres.
+Escribe en español.
+No inventes datos sobre la obra.
 
 ${contextoTitulo}
 ${contextoTipo}
 
 Idea base del artista: "${idea}"
 
-Devuelve únicamente la descripción sugerida,
-sin comillas, saludos ni listas.
+Devuelve únicamente un objeto JSON con los campos
+titulo y descripcion.
 `;
 
     try {
 
-        // Establecer tiempo máximo de espera
         const signal = AbortSignal.timeout(TIEMPO_MAXIMO);
 
         // Consultar Gemini
@@ -186,7 +183,28 @@ sin comillas, saludos ni listas.
 
                     generationConfig: {
                         temperature: 0.7,
-                        maxOutputTokens: 1000
+                        maxOutputTokens: 1000,
+
+                        responseMimeType: 'application/json',
+
+                        responseSchema: {
+                            type: 'OBJECT',
+
+                            properties: {
+                                titulo: {
+                                    type: 'STRING'
+                                },
+
+                                descripcion: {
+                                    type: 'STRING'
+                                }
+                            },
+
+                            required: [
+                                'titulo',
+                                'descripcion'
+                            ]
+                        }
                     }
                 })
             }
@@ -194,7 +212,6 @@ sin comillas, saludos ni listas.
 
         const datos = await resGemini.json();
 
-        // Comprobar respuesta de Gemini
         if (!resGemini.ok) {
 
             console.error(
@@ -207,45 +224,70 @@ sin comillas, saludos ni listas.
             }, 502);
         }
 
-        // Recuperar candidato generado
         const candidato = datos?.candidates?.[0];
 
         // Evitar sugerencias truncadas
         if (candidato?.finishReason === 'MAX_TOKENS') {
 
             return responder({
-                error: 'La sugerencia quedó incompleta. Intente nuevamente con una idea más breve.'
+                error: 'La sugerencia quedó incompleta. Intente nuevamente.'
             }, 502);
         }
 
-        // Recuperar descripción generada
+        // Recuperar respuesta generada
         const sugerencia = candidato?.content?.parts
-            ?.filter((parte: { thought?: boolean; text?: string }) =>
-                !parte.thought && typeof parte.text === 'string'
+            ?.filter((parte: {
+                thought?: boolean;
+                text?: string;
+            }) =>
+                !parte.thought &&
+                typeof parte.text === 'string'
             )
             .map((parte: { text: string }) => parte.text)
-            .join(' ')
+            .join('')
             .trim();
 
-        // Validar contenido generado
         if (!sugerencia) {
 
             return responder({
-                error: 'No se pudo generar una sugerencia con esa idea.'
+                error: 'No se pudo generar una sugerencia.'
             }, 502);
         }
 
-        // Validar límite del formulario
-        if (sugerencia.length > 500) {
+        // Convertir respuesta JSON
+        let propuesta;
+
+        try {
+
+            propuesta = JSON.parse(sugerencia);
+
+        } catch {
 
             return responder({
-                error: 'La descripción generada es demasiado extensa. Intente nuevamente.'
+                error: 'La propuesta generada no es válida.'
             }, 502);
         }
 
-        // Enviar sugerencia al formulario
+        // Validar los dos campos generados
+        if (
+            !propuesta ||
+            typeof propuesta.titulo !== 'string' ||
+            typeof propuesta.descripcion !== 'string' ||
+            propuesta.titulo.trim().length < 3 ||
+            propuesta.titulo.trim().length > 80 ||
+            propuesta.descripcion.trim().length < 3 ||
+            propuesta.descripcion.trim().length > 500
+        ) {
+
+            return responder({
+                error: 'La propuesta no cumple los requisitos.'
+            }, 502);
+        }
+
+        // Enviar propuesta al formulario
         return responder({
-            sugerencia
+            titulo: propuesta.titulo.trim(),
+            descripcion: propuesta.descripcion.trim()
         });
 
     } catch (e) {
@@ -260,7 +302,7 @@ sin comillas, saludos ni listas.
         ) {
 
             return responder({
-                error: 'El asistente está tardando demasiado. Intente nuevamente o redacte su descripción manualmente.'
+                error: 'El asistente está tardando demasiado. Intente nuevamente o complete el formulario manualmente.'
             }, 504);
         }
 
