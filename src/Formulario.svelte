@@ -48,6 +48,8 @@
     let tipoArte = $state('');
     let descripcion = $state('');
     let dinamicaId = $state('');
+    let precioObra = $state<number | undefined>(0);
+    let errorPrecio = $state('');
 
     let imagen = $state<File | null>(null);
     let vistaPrevia = $state('');
@@ -75,11 +77,19 @@
             descripcion
         );
 
+        errorPrecio = '';
+
+        if (precioObra === undefined || !Number.isFinite(precioObra) ||
+            precioObra < 0 || precioObra > 9999999999.99) {
+            errorPrecio = 'Ingresa un precio válido mayor o igual a cero.';
+        }
+
         return (
             errores.titulo === '' &&
             errores.tipoArte === '' &&
             errores.descripcion === '' &&
-            errorImagen === ''
+            errorImagen === '' &&
+            errorPrecio === ''
         );
     }
 
@@ -148,8 +158,11 @@
             dinamicaId = typeof dato.dinamicaId === 'string'
                 ? dato.dinamicaId : '';
 
+            precioObra = typeof dato.precioObra === 'number'
+                ? dato.precioObra : 0;
+
             hayBorrador = Boolean(
-                titulo || tipoArte || descripcion || dinamicaId
+                titulo || tipoArte || descripcion || dinamicaId || precioObra
             );
 
         } catch (error) {
@@ -167,7 +180,8 @@
             titulo.trim() === '' &&
             tipoArte.trim() === '' &&
             descripcion.trim() === '' &&
-            dinamicaId === '';
+            dinamicaId === '' &&
+            (precioObra ?? 0) === 0;
 
         if (vacio) {
 
@@ -182,7 +196,8 @@
             titulo,
             tipoArte,
             descripcion,
-            dinamicaId
+            dinamicaId,
+            precioObra: precioObra ?? 0
         };
 
         sessionStorage.setItem(
@@ -202,6 +217,8 @@
         tipoArte = '';
         descripcion = '';
         dinamicaId = '';
+        precioObra = 0;
+        errorPrecio = '';
 
         quitarImagen();
 
@@ -319,6 +336,8 @@
                 tipo_arte: tipoArte.trim(),
 
                 descripcion: descripcion.trim() || null,
+
+                precio_obra: Number((precioObra ?? 0).toFixed(2)),
 
                 estado: 'borrador',
 
@@ -635,6 +654,33 @@
             {errores.descripcion}
         </p>
 
+    {/if}
+
+    <label for="precio_obra">
+        Precio de venta de la obra ($)
+    </label>
+
+    <input
+        id="precio_obra"
+        name="precio_obra"
+        type="number"
+        min="0"
+        max="9999999999.99"
+        step="0.01"
+        bind:value={precioObra}
+        aria-invalid={Boolean(errorPrecio)}
+        aria-describedby={errorPrecio ? 'ayuda-precio error-precio' : 'ayuda-precio'}
+        disabled={enviando}
+    />
+
+    <small id="ayuda-precio">
+        Ingresa 0 si la obra no tiene precio de venta asignado.
+    </small>
+
+    {#if errorPrecio}
+        <p id="error-precio" class="error-campo">
+            {errorPrecio}
+        </p>
     {/if}
 
     <label for="imagen">

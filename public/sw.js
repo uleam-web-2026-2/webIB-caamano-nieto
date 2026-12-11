@@ -1,4 +1,4 @@
-const CACHE = 'virtual-art-v4';
+const CACHE = 'virtual-art-v5';
 
 const BASE = [
   '/',
@@ -60,14 +60,17 @@ self.addEventListener('fetch', (e) => {
 
   const url = new URL(peticion.url);
 
-  // No almacenar autenticación, IA ni pagos
-  if (
-    url.pathname.includes('/auth/') ||
-    url.pathname.includes('/functions/') ||
-    url.pathname.includes('modulo-pago')
-  ) {
-    return;
-  }
+  // No almacenar autenticación, IA, pagos ni compras
+if (
+  url.pathname.includes('/auth/') ||
+  url.pathname.includes('/functions/') ||
+  url.pathname.includes('modulo-pago') ||
+  url.pathname === '/rest/v1/compras' ||
+  url.pathname.startsWith('/rest/v1/rpc/') ||
+  peticion.cache === 'no-store'
+) {
+  return;
+}
 
   // Archivos de la aplicación
   if (url.origin === self.location.origin) {

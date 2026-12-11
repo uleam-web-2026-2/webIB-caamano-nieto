@@ -8,11 +8,13 @@
 
     let {
         proyectos,
+        obrasVendidas,
         totalProyectos,
         alVer,
         alCambiarEstado
     }: {
         proyectos: ProyectoListado[];
+        obrasVendidas: number[] | null;
         totalProyectos: number;
         alVer: (id: number) => void;
         alCambiarEstado: (
@@ -25,7 +27,7 @@
 <table>
 
     <caption>
-        Listado de mis proyectos artísticos
+        Listado de proyectos artísticos
     </caption>
 
     <thead>
@@ -34,6 +36,8 @@
             <th scope="col">Tipo de arte</th>
             <th scope="col">Dinámica</th>
             <th scope="col">Estado</th>
+            <th scope="col">Precio de venta</th>
+            <th scope="col">Disponibilidad</th>
             <th scope="col">Acción</th>
         </tr>
     </thead>
@@ -44,6 +48,7 @@
 
             <FilaProyecto
                 proyecto={proyecto}
+                vendida={obrasVendidas === null ? null : obrasVendidas.includes(proyecto.id)}
                 alVer={alVer}
                 alCambiarEstado={alCambiarEstado}
             />
@@ -51,7 +56,7 @@
         {:else}
 
             <tr>
-                <td colspan="5">
+                <td colspan="7">
                     {totalProyectos === 0
                         ? 'No hay proyectos.'
                         : 'Ningún proyecto coincide con el filtro.'}

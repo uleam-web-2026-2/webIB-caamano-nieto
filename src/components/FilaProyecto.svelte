@@ -1,4 +1,3 @@
-
 <script lang="ts">
     import {
         MANUALES,
@@ -15,10 +14,12 @@
 
     let {
         proyecto,
+        vendida,
         alVer,
         alCambiarEstado
     }: {
         proyecto: ProyectoListado;
+        vendida: boolean | null;
         alVer: (id: number) => void;
         alCambiarEstado: (
             id: number,
@@ -29,6 +30,10 @@
     let esPropietario = $derived(
         sesion.autenticado &&
         proyecto.usuario_id === sesion.usuarioId
+    );
+
+    let precio = $derived(
+        proyecto.precio_obra ?? 0
     );
 </script>
 
@@ -56,7 +61,12 @@
 
             {/if}
 
-            <span>{proyecto.titulo}</span>
+            <div>
+                <span>{proyecto.titulo}</span>
+                {#if proyecto.estado === 'pagado'}
+                    <span class="promocion">★ Obra promocionada</span>
+                {/if}
+            </div>
 
         </div>
 
@@ -70,6 +80,36 @@
 
     <td>
         {nombreEstado(proyecto.estado)}
+    </td>
+
+    <td>
+
+        {#if precio > 0}
+
+            <span class="precio">
+                ${precio.toFixed(2)}
+            </span>
+
+        {:else}
+
+            <span class="sin-precio">
+                Sin precio asignado
+            </span>
+
+        {/if}
+
+    </td>
+
+    <td>
+        {#if vendida === true}
+            <span class="vendida">Vendida</span>
+        {:else if !['finalizado', 'pagado'].includes(proyecto.estado) || precio <= 0}
+            <span class="sin-precio">No disponible</span>
+        {:else if vendida === null}
+            <span class="sin-precio">Disponibilidad sin verificar</span>
+        {:else}
+            <span class="precio">Disponible</span>
+        {/if}
     </td>
 
     <td>
@@ -107,6 +147,8 @@
 </tr>
 
 <style>
+    .vendida { color: #b91c1c; font-weight: bold; }
+    .promocion { display: block; color: #0f766e; font-weight: bold; font-size: 0.8rem; }
 
     .obra {
         display: flex;
@@ -134,6 +176,17 @@
         border-radius: 6px;
         font-size: 0.75rem;
         text-align: center;
+    }
+
+    .precio {
+        color: #0f766e;
+        font-weight: bold;
+        white-space: nowrap;
+    }
+
+    .sin-precio {
+        color: #475569;
+        font-size: 0.85rem;
     }
 
 </style>

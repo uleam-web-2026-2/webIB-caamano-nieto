@@ -1,4 +1,3 @@
-
 <script lang="ts">
     let {
         usuario,
@@ -21,6 +20,8 @@
         {#if usuario}
 
             <a href="#/crear">Crear proyecto</a>
+            <a href="#/mis-compras">Mis compras</a>
+            <a href="#/mis-ventas">Mis ventas</a>
 
             <button
                 type="button"

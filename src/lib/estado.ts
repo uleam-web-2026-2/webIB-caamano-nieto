@@ -1,5 +1,7 @@
 import type { EstadoProyecto } from '../tipos';
 
+export const COSTO_PROMOCION = 15;
+
 export const ESTADOS: EstadoProyecto[] = [
     'borrador',
     'publicado',

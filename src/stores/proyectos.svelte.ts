@@ -1,4 +1,3 @@
-
 import {
     ESTADOS,
     nombreEstado,
@@ -10,6 +9,7 @@ import {
     cambiarEstadoProyecto
 } from '../lib/proyectos';
 
+import { cargarObrasVendidas } from '../lib/compras';
 import { SesionVencida } from '../lib/http';
 import { sesion } from './sesion.svelte';
 
@@ -38,9 +38,25 @@ function leerFiltro(): Filtro {
 // Estados reactivos
 let proyectos = $state<ProyectoListado[]>([]);
 let cargando = $state(true);
+let obrasVendidas = $state<number[] | null>(null);
+let revisionCarga = 0;
 let error = $state('');
 let aviso = $state('');
 let filtro = $state<Filtro>(leerFiltro());
+
+export type AmbitoProyectos = 'todos' | 'mios';
+let ambito = $state<AmbitoProyectos>('todos');
+let propietarioFiltro = $state<string | null>(null);
+
+let ambitoActual = $derived<AmbitoProyectos>(
+    sesion.autenticado && propietarioFiltro === sesion.usuarioId
+        ? ambito : 'todos'
+);
+
+function cambiarAmbito(valor: AmbitoProyectos) {
+    ambito = valor === 'mios' && sesion.autenticado ? 'mios' : 'todos';
+    propietarioFiltro = ambito === 'mios' ? sesion.usuarioId ?? null : null;
+}
 
 // Estados de la caché
 let desdeCache = $state(false);
@@ -48,9 +64,10 @@ let fechaCache = $state<string | null>(null);
 
 // Estado derivado
 let proyectosFiltrados = $derived(
-    filtro === 'todos'
-        ? proyectos
-        : proyectos.filter((p) => p.estado === filtro)
+    proyectos.filter((p) =>
+        (ambitoActual === 'todos' || p.usuario_id === sesion.usuarioId) &&
+        (filtro === 'todos' || p.estado === filtro)
+    )
 );
 
 // Cambiar filtro
@@ -71,6 +88,8 @@ async function obtenerProyectos() {
 
 // Cargar proyectos
 async function cargarProyectos() {
+    const revision = ++revisionCarga;
+    obrasVendidas = null;
     cargando = true;
     error = '';
 
@@ -93,6 +112,17 @@ async function cargarProyectos() {
             await obtenerProyectos();
         }
 
+        if (navigator.onLine && !desdeCache && revision === revisionCarga) {
+            try {
+                const vendidas = await cargarObrasVendidas();
+                if (revision === revisionCarga && navigator.onLine) {
+                    obrasVendidas = vendidas.map((obra) => obra.proyecto_id);
+                }
+            } catch (e) {
+                console.error('No se pudo verificar la disponibilidad:', e);
+            }
+        }
+
     } catch (e) {
 
         console.error('Error al cargar proyectos:', e);
@@ -103,7 +133,9 @@ async function cargarProyectos() {
         fechaCache = null;
 
     } finally {
-        cargando = false;
+        if (revision === revisionCarga) {
+            cargando = false;
+        }
     }
 }
 
@@ -213,6 +245,10 @@ async function cambiarEstado(
 // Estado compartido
 export const estadoProyectos = {
 
+    get obrasVendidas() {
+        return obrasVendidas;
+    },
+
     get proyectos() {
         return proyectos;
     },
@@ -237,6 +273,10 @@ export const estadoProyectos = {
         return aviso;
     },
 
+    get ambito() {
+        return ambitoActual;
+    },
+
     get filtro() {
         return filtro;
     },
@@ -253,5 +293,7 @@ export const estadoProyectos = {
 
     cambiarEstado,
 
-    cambiarFiltro
+    cambiarFiltro,
+
+    cambiarAmbito
 };

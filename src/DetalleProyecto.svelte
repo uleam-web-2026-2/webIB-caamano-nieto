@@ -17,10 +17,12 @@
 
     import {
         nombreEstado,
-        puedePagar
+        COSTO_PROMOCION
     } from './lib/estado';
 
     import Pago from './components/Pago.svelte';
+    import ComprarObra from './components/ComprarObra.svelte';
+    import { cargarObrasVendidas } from './lib/compras';
 
     import type {
         ProyectoDetalle,
@@ -46,6 +48,21 @@
     let errorImagen = $state('');
     let mensajeImagen = $state('');
     let actualizando = $state(false);
+
+    let vendida = $state<boolean | null>(null);
+    let consultandoVenta = $state(false);
+    let solicitudVenta = 0;
+    let solicitarCompra = $state(false);
+    let solicitarPromocion = $state(false);
+    let propietarioAnterior = sesion.usuarioId;
+    $effect(() => {
+        const usuario = sesion.usuarioId;
+        if (usuario !== propietarioAnterior) {
+            solicitarPromocion = false;
+            solicitarCompra = false;
+            propietarioAnterior = usuario;
+        }
+    });
 
     let conectado = $state(navigator.onLine);
 
@@ -76,12 +93,40 @@
         proyecto.usuario_id === sesion.usuarioId
     );
 
+    async function consultarVenta() {
+        const solicitud = ++solicitudVenta;
+        vendida = null;
+        solicitarCompra = false;
+        consultandoVenta = false;
+        if (!navigator.onLine) return;
+        consultandoVenta = true;
+        try {
+            const ventas = await cargarObrasVendidas();
+            if (solicitud === solicitudVenta && navigator.onLine) {
+                vendida = ventas.some(venta => venta.proyecto_id === proyectoId);
+            }
+        } catch {
+            // Sin confirmación del servidor no se permite comprar.
+        } finally {
+            if (solicitud === solicitudVenta) consultandoVenta = false;
+        }
+    }
+
+    async function compraRealizada() {
+        solicitarCompra = false;
+        vendida = true;
+        await consultarVenta();
+    }
+
     async function cargarDetalle() {
 
         cargando = true;
         error = '';
         aviso = '';
         proyecto = null;
+        vendida = null;
+        solicitarCompra = false;
+        solicitudVenta++;
 
         try {
 
@@ -104,6 +149,8 @@
                     proyectoId
                 );
             }
+
+            if (proyecto) await consultarVenta();
 
             if (proyecto && !vistaRegistrada && tieneConsentimiento() && navigator.onLine) {
                 registrarEvento('view_project');
@@ -213,6 +260,7 @@
     function actualizarConexion() {
 
         conectado = navigator.onLine;
+        void consultarVenta();
     }
 
     onMount(() => {
@@ -311,10 +359,10 @@
         </p>
 
         <p>
-            <strong>Costo del proyecto:</strong>
-            {proyecto.costo > 0
-                ? `$${proyecto.costo.toFixed(2)}`
-                : 'Sin costo'}
+            <strong>Precio de venta de la obra:</strong>
+            {(proyecto.precio_obra ?? 0) > 0
+                ? `$${Number(proyecto.precio_obra).toFixed(2)}`
+                : 'Sin precio asignado'}
         </p>
 
         <p>
@@ -474,13 +522,55 @@
 
         {/if}
 
-        {#if esPropietario && puedePagar(proyecto.estado, proyecto.costo)}
+        <section class="venta" aria-labelledby="titulo-venta">
+            <h3 id="titulo-venta">Disponibilidad de la obra</h3>
+            {#if !conectado}
+                <p role="status">Necesitas conexión para consultar la disponibilidad y comprar.</p>
+            {:else if consultandoVenta}
+                <p role="status">Consultando disponibilidad...</p>
+            {:else if vendida === null}
+                <p role="status">No se pudo confirmar la disponibilidad.</p>
+                <button type="button" onclick={consultarVenta}>Reintentar consulta</button>
+            {:else if vendida}
+                <p class="vendida" role="status">Obra vendida</p>
+            {:else if !['finalizado', 'pagado'].includes(proyecto.estado) || !(proyecto.precio_obra > 0)}
+                <p>Esta obra no está disponible para comprar.</p>
+            {:else}
+                <p class="disponible">Disponible para comprar</p>
+                {#if esPropietario}
+                    <p>Esta obra te pertenece.</p>
+                {:else if !sesion.autenticado}
+                    <p>Inicia sesión para comprar esta obra.</p>
+                {:else if solicitarCompra}
+                    {#key sesion.usuarioId}
+                        <ComprarObra proyecto={proyecto} alComprar={compraRealizada} />
+                    {/key}
+                    <button type="button" onclick={consultarVenta}>Actualizar disponibilidad</button>
+                {:else}
+                    <button type="button" onclick={() => solicitarCompra = true}>
+                        Comprar por ${Number(proyecto.precio_obra).toFixed(2)}
+                    </button>
+                {/if}
+            {/if}
+        </section>
 
-            <Pago
-                proyecto={proyecto}
-                alPagar={cargarDetalle}
-            />
-
+        {#if proyecto.estado === 'pagado'}
+            <p class="promocion">★ Obra promocionada</p>
+        {:else if esPropietario && proyecto.estado === 'finalizado' && vendida !== true}
+            <section class="promocion" aria-labelledby="titulo-promocion">
+                <h3 id="titulo-promocion">Promocionar mi obra</h3>
+                <p>Publicidad opcional dentro de Virtual Art: ${COSTO_PROMOCION.toFixed(2)}.</p>
+                <p>El precio de venta no cambia. El pago es simulado.</p>
+                {#if !conectado}
+                    <p role="status">Necesitas conexión para promocionar la obra.</p>
+                {:else if solicitarPromocion}
+                    <Pago proyecto={proyecto} alPagar={cargarDetalle} />
+                {:else}
+                    <button type="button" onclick={() => solicitarPromocion = true}>
+                        Promocionar por ${COSTO_PROMOCION.toFixed(2)}
+                    </button>
+                {/if}
+            </section>
         {/if}
 
     {/if}
@@ -488,6 +578,11 @@
 </section>
 
 <style>
+    .venta { border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-top: 20px; }
+    .vendida { color: #b42318; font-weight: bold; }
+    .disponible { color: #0f766e; font-weight: bold; }
+
+    .promocion { border: 1px solid #0f766e; border-radius: 8px; padding: 16px; margin-top: 20px; }
 
     .imagen-principal {
         width: 100%;

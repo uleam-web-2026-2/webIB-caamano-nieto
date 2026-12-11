@@ -6,6 +6,7 @@
     import Encabezado from './components/Encabezado.svelte';
     import FiltroEstado from './components/FiltroEstado.svelte';
     import ListadoProyectos from './components/ListadoProyectos.svelte';
+    import HistorialCompras from './components/HistorialCompras.svelte';
 
     import Formulario from './Formulario.svelte';
     import DetalleProyecto from './DetalleProyecto.svelte';
@@ -76,7 +77,10 @@
     function actualizarRuta() {
         comprobarConfirmacion();
         ruta = location.hash || '#/';
-        if (montado) medirRuta();
+        if (montado) {
+            medirRuta();
+            if (ruta === '#/') estadoProyectos.cargarProyectos();
+        }
     }
 
     // Abrir detalle
@@ -87,7 +91,6 @@
     // Cerrar detalle
     function cerrarDetalle() {
         location.hash = '#/';
-        estadoProyectos.cargarProyectos();
     }
 
     // Abrir login
@@ -246,6 +249,7 @@
         if (!montado) return;
         untrack(() => {
             if (usuarioAnterior && usuarioAnterior !== usuarioId) gastarCupon();
+            if (usuarioAnterior !== usuarioId) estadoProyectos.cambiarAmbito('todos');
             usuarioAnterior = usuarioId;
             pendientes = 0;
             avisoCola = '';
@@ -374,7 +378,7 @@
 
             <strong>{cupon.codigo}</strong>,
 
-            10% menos en su primer pago.
+            10% menos en su próximo pago de publicidad.
 
         </p>
 
@@ -390,6 +394,19 @@
             />
 
         {/key}
+
+    {:else if ruta === '#/mis-compras' || ruta === '#/mis-ventas'}
+
+        {#if sesion.autenticado}
+            {#key sesion.usuarioId}
+                <HistorialCompras modo={ruta === '#/mis-compras' ? 'compras' : 'ventas'} />
+            {/key}
+        {:else}
+            <h1>{ruta === '#/mis-compras' ? 'Mis compras' : 'Mis ventas'}</h1>
+            <p>Debes iniciar sesión para consultar el historial.</p>
+            <button type="button" onclick={abrirLogin}>Iniciar sesión</button>
+            <a href="#/">Volver al catálogo</a>
+        {/if}
 
     {:else if ruta === '#/crear'}
 
@@ -485,10 +502,14 @@
             <FiltroEstado
                 filtro={estadoProyectos.filtro}
                 alCambiar={estadoProyectos.cambiarFiltro}
+                ambito={estadoProyectos.ambito}
+                autenticado={sesion.autenticado}
+                alCambiarAmbito={estadoProyectos.cambiarAmbito}
             />
 
             <ListadoProyectos
                 proyectos={estadoProyectos.proyectosFiltrados}
+                obrasVendidas={conectado ? estadoProyectos.obrasVendidas : null}
                 totalProyectos={estadoProyectos.totalProyectos}
                 alVer={abrirDetalle}
                 alCambiarEstado={estadoProyectos.cambiarEstado}

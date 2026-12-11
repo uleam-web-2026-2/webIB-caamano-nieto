@@ -3,10 +3,10 @@
     import { registrarEvento } from '../lib/analitica';
 
     import { cargarModuloPago } from '../lib/moduloPago';
-    import { cambiarEstadoProyecto } from '../lib/proyectos';
+    import { registrarPromocion } from '../lib/proyectos';
     import { recibirCupon, gastarCupon } from '../lib/cupon';
     import { sesion } from '../stores/sesion.svelte';
-    import { puedePagar } from '../lib/estado';
+    import { puedePagar, COSTO_PROMOCION } from '../lib/estado';
 
     import type { ProyectoDetalle } from '../tipos';
 
@@ -78,7 +78,7 @@
             return;
         }
 
-        if (!puedePagar(proyecto.estado, proyecto.costo)) {
+        if (!puedePagar(proyecto.estado, COSTO_PROMOCION)) {
 
             esError = true;
 
@@ -97,11 +97,7 @@
         try {
 
             const { codigo, filas } =
-                await cambiarEstadoProyecto(
-                    proyecto.id,
-                    'finalizado',
-                    'pagado'
-                );
+                await registrarPromocion(proyecto.id, proyecto.usuario_id);
 
             if (codigo !== 200 || filas.length === 0) {
 
@@ -184,7 +180,7 @@
         </p>
 
         <modulo-pago
-            monto={proyecto.costo}
+            monto={COSTO_PROMOCION}
             pedido={'proyecto-' + proyecto.id}
             cupon={cupon?.codigo ?? ''}
             onpago-completado={alCompletar}

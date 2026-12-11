@@ -24,6 +24,7 @@ export interface Proyecto {
     descripcion: string | null;
     estado: EstadoProyecto;
     costo: number;
+    precio_obra: number;
     dinamica_id: number | null;
     creado_en: string;
     usuario_id: string;
@@ -73,4 +74,27 @@ export interface Borrador {
     tipoArte: string;
     descripcion: string;
     dinamicaId: string;
+    precioObra: number;
+}
+
+export interface Compra {
+    id: number;
+    proyecto_id: number;
+    comprador_id: string;
+    vendedor_id: string;
+    precio: number;
+    creado_en: string;
+}
+
+export interface ObraVendida {
+    proyecto_id: number;
+}
+
+export interface CompraConProyecto extends Compra {
+    proyectos: {
+        id: number;
+        titulo: string;
+        tipo_arte: string;
+        imagen_url: string | null;
+    } | null;
 }

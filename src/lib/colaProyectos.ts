@@ -13,6 +13,7 @@ export interface ProyectoPendiente {
     titulo: string;
     tipo_arte: string;
     descripcion: string | null;
+    precio_obra: number;
     estado: 'borrador';
     dinamica_id: number | null;
     imagen?: File | null;
@@ -239,6 +240,7 @@ export async function sincronizarPendientes(): Promise<number> {
 
                         body: JSON.stringify({
                             ...datos,
+                            precio_obra: datos.precio_obra ?? 0,
                             imagen_url: imagenUrl,
                             imagen_borrador: imagenUrl
                         })

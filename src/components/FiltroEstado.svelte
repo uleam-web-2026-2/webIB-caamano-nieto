@@ -1,13 +1,20 @@
 <script lang="ts">
     import { ESTADOS, nombreEstado } from '../lib/estado';
     import type { Filtro } from '../tipos';
+    import type { AmbitoProyectos } from '../stores/proyectos.svelte';
 
     let {
         filtro,
-        alCambiar
+        alCambiar,
+        ambito,
+        autenticado,
+        alCambiarAmbito
     }: {
         filtro: Filtro;
         alCambiar: (valor: Filtro) => void;
+        ambito: AmbitoProyectos;
+        autenticado: boolean;
+        alCambiarAmbito: (valor: AmbitoProyectos) => void;
     } = $props();
 
     function cambiarFiltro(evento: Event) {
@@ -18,6 +25,17 @@
         alCambiar(valor);
     }
 </script>
+
+{#if autenticado}
+    <div class="contenedor-filtro">
+        <label for="filtro-ambito">Mostrar proyectos</label>
+        <select id="filtro-ambito" value={ambito}
+            onchange={(evento) => alCambiarAmbito(evento.currentTarget.value as AmbitoProyectos)}>
+            <option value="todos">Todos los proyectos</option>
+            <option value="mios">Mis proyectos</option>
+        </select>
+    </div>
+{/if}
 
 <div class="contenedor-filtro">
 

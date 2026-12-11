@@ -5,6 +5,7 @@ import {
     SesionVencida
 } from './http';
 
+import { COSTO_PROMOCION } from './estado';
 import { subirImagen } from './imagenes';
 import { sesion } from '../stores/sesion.svelte';
 
@@ -36,7 +37,7 @@ export async function cargarProyectosRest():
     Promise<ResultadoListado> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamica_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`
+        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,precio_obra,usuario_id,dinamica_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre)&order=id.asc`
     );
 
     if (!respuesta.ok) {
@@ -69,7 +70,7 @@ export async function cargarDetalleProyecto(
 ): Promise<ProyectoDetalle> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre,descripcion)&id=eq.${id}`
+        `${URL_BASE}/rest/v1/proyectos?select=id,titulo,tipo_arte,descripcion,estado,costo,precio_obra,usuario_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre,descripcion)&id=eq.${id}`
     );
 
     if (!respuesta.ok) {
@@ -98,7 +99,7 @@ export async function cambiarEstadoProyecto(
 ): Promise<ResultadoCambio> {
 
     const respuesta = await peticionRest(
-        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&estado=eq.${estadoActual}&select=id,titulo,tipo_arte,descripcion,estado,costo,usuario_id,dinamica_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre)`,
+        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&estado=eq.${estadoActual}&select=id,titulo,tipo_arte,descripcion,estado,costo,precio_obra,usuario_id,dinamica_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre)`,
         {
             method: 'PATCH',
 
@@ -203,4 +204,24 @@ export async function actualizarImagenProyecto(
             'El proyecto cambió de estado o no tiene permisos.'
         );
     }
+}
+
+// Registrar la promoción simulada en una sola actualización.
+export async function registrarPromocion(
+    id: number,
+    propietario: string
+): Promise<ResultadoCambio> {
+    if (!sesion.autenticado || sesion.usuarioId !== propietario || !navigator.onLine) {
+        throw new Error('La promoción requiere conexión y permiso del propietario.');
+    }
+    const respuesta = await peticionRest(
+        `${URL_BASE}/rest/v1/proyectos?id=eq.${id}&usuario_id=eq.${encodeURIComponent(propietario)}&estado=eq.finalizado&select=id,titulo,tipo_arte,descripcion,estado,costo,precio_obra,usuario_id,dinamica_id,${CAMPOS_IMAGEN},dinamicas!proyectos_dinamica_id_fkey(id,nombre)`,
+        {
+            method: 'PATCH',
+            headers: { Prefer: 'return=representation' },
+            body: JSON.stringify({ estado: 'pagado', costo: COSTO_PROMOCION })
+        }
+    );
+    const filas: ProyectoListado[] = respuesta.ok ? await respuesta.json() : [];
+    return { codigo: respuesta.status, filas };
 }
